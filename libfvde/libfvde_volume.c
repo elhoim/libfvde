@@ -1078,7 +1078,11 @@ int libfvde_volume_open_physical_volume_files(
 		goto on_error;
 	}
 #endif
-	return( result );
+	if( result == -1 )
+	{
+		goto on_error;
+	}
+	return( 1 );
 
 on_error:
 	if( file_io_pool != NULL )
@@ -1291,7 +1295,11 @@ int libfvde_volume_open_physical_volume_files_wide(
 		goto on_error;
 	}
 #endif
-	return( result );
+	if( result == -1 )
+	{
+		goto on_error;
+	}
+	return( 1 );
 
 on_error:
 	if( file_io_pool != NULL )
@@ -2043,6 +2051,7 @@ int libfvde_internal_volume_open_read(
      libbfio_handle_t *file_io_handle,
      libcerror_error_t **error )
 {
+	libbfio_handle_t *legacy_file_io_handle                        = NULL;
 	libfvde_logical_volume_descriptor_t *logical_volume_descriptor = NULL;
 	libfvde_metadata_t *metadata                                   = NULL;
 	libfvde_metadata_t *safe_metadata                              = NULL;
@@ -2489,8 +2498,28 @@ on_error:
 	}
 	if( internal_volume->legacy_file_io_pool != NULL )
 	{
+		/* The file IO handle is managed by the calling function and needs to be removed
+		 * before the legacy file IO pool is freed
+		 */
+		libbfio_pool_remove_handle(
+		 internal_volume->legacy_file_io_pool,
+		 0,
+		 &legacy_file_io_handle,
+		 NULL );
 		libbfio_pool_free(
 		 &( internal_volume->legacy_file_io_pool ),
+		 NULL );
+	}
+	if( internal_volume->encrypted_metadata2 != NULL )
+	{
+		libfvde_encrypted_metadata_free(
+		 &( internal_volume->encrypted_metadata2 ),
+		 NULL );
+	}
+	if( internal_volume->encrypted_metadata1 != NULL )
+	{
+		libfvde_encrypted_metadata_free(
+		 &( internal_volume->encrypted_metadata1 ),
 		 NULL );
 	}
 	if( internal_volume->metadata != NULL )
