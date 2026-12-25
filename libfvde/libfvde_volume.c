@@ -1809,6 +1809,69 @@ int libfvde_volume_close(
 		}
 	}
 #endif
+	/* The legacy file IO pool refers to the file IO handle and needs to be freed
+	 * before the file IO handle
+	 */
+	if( internal_volume->legacy_logical_volume != NULL )
+	{
+		if( libfvde_logical_volume_free(
+		     &( internal_volume->legacy_logical_volume ),
+		     error ) != 1 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_FINALIZE_FAILED,
+			 "%s: unable to free logical volume.",
+			 function );
+
+			result = -1;
+		}
+	}
+	if( internal_volume->legacy_file_io_pool != NULL )
+	{
+		if( libbfio_pool_remove_handle(
+		     internal_volume->legacy_file_io_pool,
+		     0,
+		     &legacy_file_io_handle,
+		     error ) != 1 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_SET_FAILED,
+			 "%s: unable to set file IO handle in pool.",
+			 function );
+
+			result = -1;
+		}
+		if( libbfio_pool_close_all(
+		     internal_volume->legacy_file_io_pool,
+		     error ) != 0 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_IO,
+			 LIBCERROR_IO_ERROR_CLOSE_FAILED,
+			 "%s: unable to close legacy file IO pool.",
+			 function );
+
+			result = -1;
+		}
+		if( libbfio_pool_free(
+		     &( internal_volume->legacy_file_io_pool ),
+		     error ) != 1 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_FINALIZE_FAILED,
+			 "%s: unable to free legacy file IO pool.",
+			 function );
+
+			result = -1;
+		}
+	}
 	if( internal_volume->file_io_handle_opened_in_library != 0 )
 	{
 		if( libbfio_handle_close(
@@ -1949,66 +2012,6 @@ int libfvde_volume_close(
 			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
 			 LIBCERROR_RUNTIME_ERROR_FINALIZE_FAILED,
 			 "%s: unable to free encrypted metadata 2.",
-			 function );
-
-			result = -1;
-		}
-	}
-	if( internal_volume->legacy_logical_volume != NULL )
-	{
-		if( libfvde_logical_volume_free(
-		     &( internal_volume->legacy_logical_volume ),
-		     error ) != 1 )
-		{
-			libcerror_error_set(
-			 error,
-			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-			 LIBCERROR_RUNTIME_ERROR_FINALIZE_FAILED,
-			 "%s: unable to free logical volume.",
-			 function );
-
-			result = -1;
-		}
-	}
-	if( internal_volume->legacy_file_io_pool != NULL )
-	{
-		if( libbfio_pool_remove_handle(
-		     internal_volume->legacy_file_io_pool,
-		     0,
-		     &legacy_file_io_handle,
-		     error ) != 1 )
-		{
-			libcerror_error_set(
-			 error,
-			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-			 LIBCERROR_RUNTIME_ERROR_SET_FAILED,
-			 "%s: unable to set file IO handle in pool.",
-			 function );
-
-			result = -1;
-		}
-		if( libbfio_pool_close_all(
-		     internal_volume->legacy_file_io_pool,
-		     error ) != 0 )
-		{
-			libcerror_error_set(
-			 error,
-			 LIBCERROR_ERROR_DOMAIN_IO,
-			 LIBCERROR_IO_ERROR_CLOSE_FAILED,
-			 "%s: unable to close legacy file IO pool.",
-			 function );
-
-			result = -1;
-		}
-		if( libbfio_pool_free(
-		     &( internal_volume->legacy_file_io_pool ),
-		     error ) != 1 )
-		{
-			libcerror_error_set(
-			 error,
-			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-			 LIBCERROR_RUNTIME_ERROR_FINALIZE_FAILED,
-			 "%s: unable to free legacy file IO pool.",
 			 function );
 
 			result = -1;
