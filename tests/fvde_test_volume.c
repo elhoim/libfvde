@@ -51,6 +51,7 @@
 #include "fvde_test_libfvde.h"
 #include "fvde_test_macros.h"
 #include "fvde_test_memory.h"
+#include "fvde_test_unused.h"
 
 #include "../libfvde/libfvde_checksum.h"
 #include "../libfvde/libfvde_volume.h"
@@ -1151,6 +1152,359 @@ on_error:
 	}
 	return( 0 );
 }
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+typedef struct fvde_test_volume_io_handle fvde_test_volume_io_handle_t;
+
+struct fvde_test_volume_io_handle
+{
+	/* The file IO handle
+	 */
+	libbfio_handle_t *file_io_handle;
+
+	/* The number of reads before a read fails
+	 */
+	int number_of_reads_before_fail;
+};
+
+/* Frees the IO handle
+ * The IO handle is managed by the test
+ * Returns 1 if successful or -1 on error
+ */
+int fvde_test_volume_io_handle_free(
+     fvde_test_volume_io_handle_t **io_handle,
+     libcerror_error_t **error FVDE_TEST_ATTRIBUTE_UNUSED )
+{
+	FVDE_TEST_UNREFERENCED_PARAMETER( error )
+
+	*io_handle = NULL;
+
+	return( 1 );
+}
+
+/* Opens the IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int fvde_test_volume_io_handle_open(
+     fvde_test_volume_io_handle_t *io_handle,
+     int access_flags,
+     libcerror_error_t **error )
+{
+	return( libbfio_handle_open(
+	         io_handle->file_io_handle,
+	         access_flags,
+	         error ) );
+}
+
+/* Closes the IO handle
+ * Returns 0 if successful or -1 on error
+ */
+int fvde_test_volume_io_handle_close(
+     fvde_test_volume_io_handle_t *io_handle,
+     libcerror_error_t **error )
+{
+	return( libbfio_handle_close(
+	         io_handle->file_io_handle,
+	         error ) );
+}
+
+/* Reads a buffer from the IO handle
+ * Returns the number of bytes read if successful, or -1 on error
+ */
+ssize_t fvde_test_volume_io_handle_read_buffer(
+         fvde_test_volume_io_handle_t *io_handle,
+         uint8_t *buffer,
+         size_t size,
+         libcerror_error_t **error )
+{
+	if( io_handle->number_of_reads_before_fail == 0 )
+	{
+		return( -1 );
+	}
+	io_handle->number_of_reads_before_fail--;
+
+	return( libbfio_handle_read_buffer(
+	         io_handle->file_io_handle,
+	         buffer,
+	         size,
+	         error ) );
+}
+
+/* Seeks an offset in the IO handle
+ * Returns the offset if the seek is successful or -1 on error
+ */
+off64_t fvde_test_volume_io_handle_seek_offset(
+         fvde_test_volume_io_handle_t *io_handle,
+         off64_t offset,
+         int whence,
+         libcerror_error_t **error )
+{
+	return( libbfio_handle_seek_offset(
+	         io_handle->file_io_handle,
+	         offset,
+	         whence,
+	         error ) );
+}
+
+/* Determines if the IO handle exists
+ * Returns 1 if the handle exists, 0 if not or -1 on error
+ */
+int fvde_test_volume_io_handle_exists(
+     fvde_test_volume_io_handle_t *io_handle,
+     libcerror_error_t **error )
+{
+	return( libbfio_handle_exists(
+	         io_handle->file_io_handle,
+	         error ) );
+}
+
+/* Determines if the IO handle is open
+ * Returns 1 if the handle is open, 0 if not or -1 on error
+ */
+int fvde_test_volume_io_handle_is_open(
+     fvde_test_volume_io_handle_t *io_handle,
+     libcerror_error_t **error )
+{
+	return( libbfio_handle_is_open(
+	         io_handle->file_io_handle,
+	         error ) );
+}
+
+/* Retrieves the size of the IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int fvde_test_volume_io_handle_get_size(
+     fvde_test_volume_io_handle_t *io_handle,
+     size64_t *size,
+     libcerror_error_t **error )
+{
+	return( libbfio_handle_get_size(
+	         io_handle->file_io_handle,
+	         size,
+	         error ) );
+}
+
+/* Tests the libfvde_volume_open_file_io_handle function with a file IO handle
+ * of which one of the reads fails
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_volume_open_file_io_handle_with_read_error(
+     const system_character_t *source )
+{
+	fvde_test_volume_io_handle_t io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libfvde_volume_t *volume         = NULL;
+	size_t string_length             = 0;
+	int is_open                      = 0;
+	int number_of_failed_opens       = 0;
+	int number_of_reads              = 0;
+	int result                       = 0;
+
+	io_handle.file_io_handle              = NULL;
+	io_handle.number_of_reads_before_fail = 0;
+
+	/* Initialize test
+	 */
+	result = libbfio_file_initialize(
+	          &( io_handle.file_io_handle ),
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	string_length = system_string_length(
+	                 source );
+
+#if defined( HAVE_WIDE_SYSTEM_CHARACTER )
+	result = libbfio_file_set_name_wide(
+	          io_handle.file_io_handle,
+	          source,
+	          string_length,
+	          &error );
+#else
+	result = libbfio_file_set_name(
+	          io_handle.file_io_handle,
+	          source,
+	          string_length,
+	          &error );
+#endif
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a failure of the first read, the second read and so on, until
+	 * the volume can be opened
+	 */
+	for( number_of_reads = 0;
+	     number_of_reads < 256;
+	     number_of_reads++ )
+	{
+		io_handle.number_of_reads_before_fail = number_of_reads;
+
+		result = libbfio_handle_initialize(
+		          &file_io_handle,
+		          (intptr_t *) &io_handle,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &fvde_test_volume_io_handle_free,
+		          NULL,
+		          (int (*)(intptr_t *, int, libcerror_error_t **)) &fvde_test_volume_io_handle_open,
+		          (int (*)(intptr_t *, libcerror_error_t **)) &fvde_test_volume_io_handle_close,
+		          (ssize_t (*)(intptr_t *, uint8_t *, size_t, libcerror_error_t **)) &fvde_test_volume_io_handle_read_buffer,
+		          NULL,
+		          (off64_t (*)(intptr_t *, off64_t, int, libcerror_error_t **)) &fvde_test_volume_io_handle_seek_offset,
+		          (int (*)(intptr_t *, libcerror_error_t **)) &fvde_test_volume_io_handle_exists,
+		          (int (*)(intptr_t *, libcerror_error_t **)) &fvde_test_volume_io_handle_is_open,
+		          (int (*)(intptr_t *, size64_t *, libcerror_error_t **)) &fvde_test_volume_io_handle_get_size,
+		          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfvde_volume_initialize(
+		          &volume,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfvde_volume_open_file_io_handle(
+		          volume,
+		          file_io_handle,
+		          LIBFVDE_OPEN_READ,
+		          &error );
+
+		if( result == 1 )
+		{
+			FVDE_TEST_ASSERT_IS_NULL(
+			 "error",
+			 error );
+
+			result = libfvde_volume_close(
+			          volume,
+			          &error );
+
+			FVDE_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+		}
+		else
+		{
+			FVDE_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FVDE_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+
+			number_of_failed_opens++;
+		}
+		/* The file IO handle should have been closed, but not freed
+		 */
+		is_open = libbfio_handle_is_open(
+		           file_io_handle,
+		           &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "is_open",
+		 is_open,
+		 0 );
+
+		FVDE_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = libfvde_volume_free(
+		          &volume,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libbfio_handle_free(
+		          &file_io_handle,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		/* Stop if none of the reads failed
+		 */
+		if( io_handle.number_of_reads_before_fail > 0 )
+		{
+			break;
+		}
+	}
+	FVDE_TEST_ASSERT_NOT_EQUAL_INT(
+	 "number_of_failed_opens",
+	 number_of_failed_opens,
+	 0 );
+
+	FVDE_TEST_ASSERT_LESS_THAN_INT(
+	 "number_of_reads",
+	 number_of_reads,
+	 256 );
+
+	/* Clean up
+	 */
+	result = libbfio_handle_free(
+	          &( io_handle.file_io_handle ),
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( volume != NULL )
+	{
+		libfvde_volume_free(
+		 &volume,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( io_handle.file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &( io_handle.file_io_handle ),
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* Tests the libfvde_volume_close function
  * Returns 1 if successful or 0 if not
@@ -4413,6 +4767,15 @@ int main(
 		 fvde_test_volume_open_file_io_handle,
 		 source,
 		 option_password );
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+		FVDE_TEST_RUN_WITH_ARGS(
+		 "libfvde_volume_open_file_io_handle_with_read_error",
+		 fvde_test_volume_open_file_io_handle_with_read_error,
+		 source );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 		FVDE_TEST_RUN(
 		 "libfvde_volume_close",
