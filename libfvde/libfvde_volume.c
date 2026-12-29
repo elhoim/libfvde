@@ -1817,9 +1817,6 @@ int libfvde_volume_close(
 		}
 	}
 #endif
-	/* The legacy file IO pool refers to the file IO handle and needs to be freed
-	 * before the file IO handle
-	 */
 	if( internal_volume->legacy_logical_volume != NULL )
 	{
 		if( libfvde_logical_volume_free(
@@ -1847,8 +1844,8 @@ int libfvde_volume_close(
 			libcerror_error_set(
 			 error,
 			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-			 LIBCERROR_RUNTIME_ERROR_SET_FAILED,
-			 "%s: unable to set file IO handle in pool.",
+			 LIBCERROR_RUNTIME_ERROR_REMOVE_FAILED,
+			 "%s: unable to remove file IO handle from legacy file IO pool.",
 			 function );
 
 			result = -1;
@@ -2498,14 +2495,12 @@ on_error:
 	}
 	if( internal_volume->legacy_file_io_pool != NULL )
 	{
-		/* The file IO handle is managed by the calling function and needs to be removed
-		 * before the legacy file IO pool is freed
-		 */
 		libbfio_pool_remove_handle(
 		 internal_volume->legacy_file_io_pool,
 		 0,
 		 &legacy_file_io_handle,
 		 NULL );
+
 		libbfio_pool_free(
 		 &( internal_volume->legacy_file_io_pool ),
 		 NULL );
