@@ -36,6 +36,7 @@
 #include "fvde_test_memory.h"
 #include "fvde_test_unused.h"
 
+#include "../libfvde/libfvde_checksum.h"
 #include "../libfvde/libfvde_volume_header.h"
 
 uint8_t fvde_test_volume_header_data1[ 512 ] = {
@@ -1208,7 +1209,294 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfvde_volume_header_initialize function with a value that is already set
+ * and with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_volume_header_initialize_failures(
+     void )
+{
+	libcerror_error_t *error               = NULL;
+	libfvde_volume_header_t *volume_header = NULL;
+	int result                             = 0;
+
+	volume_header = (libfvde_volume_header_t *) 0x12345678UL;
+
+	result = libfvde_volume_header_initialize(
+	          &volume_header,
+	          &error );
+
+	volume_header = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = libfvde_volume_header_initialize(
+	          &volume_header,
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NULL(
+		 "volume_header",
+		 volume_header );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the libfvde_volume_header_read_data function with unsupported values
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_volume_header_read_data_unsupported_values(
+     void )
+{
+	/* The offset, size and value of: format version, block type, checksum algorithm,
+	 * initial value, encryption method, bytes per sector, block size and metadata block number
+	 */
+	uint32_t test_values[ 8 ][ 3 ]         = {
+		{ 8, 2, 0x00000002UL },
+		{ 10, 2, 0x00000011UL },
+		{ 90, 4, 0x00000002UL },
+		{ 4, 4, 0x00000000UL },
+		{ 172, 4, 0x00000001UL },
+		{ 48, 4, 0x00000000UL },
+		{ 96, 4, 0x00000000UL },
+		{ 104, 4, 0xffffffffUL } };
+
+	uint8_t data[ 512 ];
+
+	libcerror_error_t *error               = NULL;
+	libfvde_volume_header_t *volume_header = NULL;
+	void *memcpy_result                    = NULL;
+	uint32_t checksum                      = 0;
+	uint32_t initial_value                 = 0;
+	uint32_t value_index                   = 0;
+	uint32_t byte_index                    = 0;
+	int result                             = 0;
+	int test_number                        = 0;
+
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		memcpy_result = memory_copy(
+		                 data,
+		                 fvde_test_volume_header_data1,
+		                 512 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "memcpy_result",
+		 memcpy_result );
+
+		value_index = test_values[ test_number ][ 0 ];
+
+		for( byte_index = 0;
+		     byte_index < test_values[ test_number ][ 1 ];
+		     byte_index++ )
+		{
+			data[ value_index + byte_index ] = (uint8_t) ( test_values[ test_number ][ 2 ] >> ( 8 * byte_index ) );
+		}
+		/* The metadata block number is a 64-bit value
+		 */
+		if( value_index == 104 )
+		{
+			data[ 111 ] = 0x7f;
+		}
+		/* The checksum is calculated with the initial value of the header
+		 */
+		byte_stream_copy_to_uint32_little_endian(
+		 &( data[ 4 ] ),
+		 initial_value );
+
+		result = libfvde_checksum_calculate_weak_crc32(
+		          &checksum,
+		          &( data[ 8 ] ),
+		          512 - 8,
+		          initial_value,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		byte_stream_copy_from_uint32_little_endian(
+		 data,
+		 checksum );
+
+		result = libfvde_volume_header_initialize(
+		          &volume_header,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfvde_volume_header_read_data(
+		          volume_header,
+		          data,
+		          512,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libfvde_volume_header_free(
+		          &volume_header,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( volume_header != NULL )
+	{
+		libfvde_volume_header_free(
+		 &volume_header,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( HAVE_FVDE_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+/* Tests the libfvde_volume_header_get_physical_volume_identifier function with a failing memory_copy
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_volume_header_get_identifier_memory_failure(
+     void )
+{
+	uint8_t uuid_data[ 16 ];
+
+	libcerror_error_t *error               = NULL;
+	libfvde_volume_header_t *volume_header = NULL;
+	int has_failed                         = 0;
+	int result                             = 0;
+
+	result = libfvde_volume_header_initialize(
+	          &volume_header,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fvde_test_memcpy_attempts_before_fail = 0;
+
+	result = libfvde_volume_header_get_physical_volume_identifier(
+	          volume_header,
+	          uuid_data,
+	          16,
+	          &error );
+
+	has_failed = (int) ( fvde_test_memcpy_attempts_before_fail == -1 );
+
+	fvde_test_memcpy_attempts_before_fail = -1;
+
+	/* The failure does not occur if the memory function is not hooked
+	 */
+	if( has_failed != 0 )
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+	result = libfvde_volume_header_free(
+	          &volume_header,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( volume_header != NULL )
+	{
+		libfvde_volume_header_free(
+		 &volume_header,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* The main program
  */
@@ -1327,6 +1615,26 @@ int main(
 	 error );
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
+
+	FVDE_TEST_RUN(
+	 "libfvde_volume_header_initialize_failures",
+	 fvde_test_volume_header_initialize_failures );
+
+	FVDE_TEST_RUN(
+	 "libfvde_volume_header_read_data_unsupported_values",
+	 fvde_test_volume_header_read_data_unsupported_values );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	FVDE_TEST_RUN(
+	 "libfvde_volume_header_get_identifier_memory_failure",
+	 fvde_test_volume_header_get_identifier_memory_failure );
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

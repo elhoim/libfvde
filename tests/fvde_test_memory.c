@@ -203,5 +203,56 @@ void *realloc(
 	return( ptr );
 }
 
+/* Retrieves the attempts before fail counter of a memory function
+ * Returns a pointer to the counter
+ */
+static int *fvde_test_memory_get_attempts_before_fail(
+             int memory_function )
+{
+	switch( memory_function )
+	{
+		case FVDE_TEST_MEMORY_FUNCTION_MEMCPY:
+			return( &fvde_test_memcpy_attempts_before_fail );
+
+		case FVDE_TEST_MEMORY_FUNCTION_MEMSET:
+			return( &fvde_test_memset_attempts_before_fail );
+
+		case FVDE_TEST_MEMORY_FUNCTION_REALLOC:
+			return( &fvde_test_realloc_attempts_before_fail );
+
+		default:
+			return( &fvde_test_malloc_attempts_before_fail );
+	}
+}
+
+/* Makes a memory function fail after a number of successful attempts
+ */
+void fvde_test_memory_set_attempts_before_fail(
+      int memory_function,
+      int number_of_attempts )
+{
+	*( fvde_test_memory_get_attempts_before_fail(
+	    memory_function ) ) = number_of_attempts;
+}
+
+/* Resets a memory function so that it no longer fails
+ * Returns 1 if the function has failed or 0 if not
+ */
+int fvde_test_memory_reset_attempts_before_fail(
+     int memory_function )
+{
+	int *attempts_before_fail = NULL;
+	int result                = 0;
+
+	attempts_before_fail = fvde_test_memory_get_attempts_before_fail(
+	                        memory_function );
+
+	result = (int) ( *attempts_before_fail == -1 );
+
+	*attempts_before_fail = -1;
+
+	return( result );
+}
+
 #endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
 

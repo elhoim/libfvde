@@ -2219,6 +2219,149 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
+#if defined( HAVE_FVDE_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+/* Reads a volume group XML plist with a failing malloc
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_metadata_read_volume_group_plist_with_malloc_failure(
+     int number_of_attempts,
+     int *number_of_allocations )
+{
+	libcerror_error_t *error     = NULL;
+	libfvde_metadata_t *metadata = NULL;
+	int has_failed               = 0;
+	int remaining_attempts       = 0;
+	int result                   = 0;
+
+	result = libfvde_metadata_initialize(
+	          &metadata,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fvde_test_malloc_attempts_before_fail = number_of_attempts;
+
+	result = libfvde_metadata_read_volume_group_plist(
+	          metadata,
+	          fvde_test_metadata_volume_group_plist_data1,
+	          358,
+	          &error );
+
+	has_failed         = (int) ( fvde_test_malloc_attempts_before_fail == -1 );
+	remaining_attempts = fvde_test_malloc_attempts_before_fail;
+
+	fvde_test_malloc_attempts_before_fail = -1;
+
+	if( number_of_allocations != NULL )
+	{
+		*number_of_allocations = number_of_attempts - remaining_attempts;
+	}
+	if( result != 1 )
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "has_failed",
+		 has_failed,
+		 1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libfvde_metadata_free(
+	          &metadata,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	fvde_test_malloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( metadata != NULL )
+	{
+		libfvde_metadata_free(
+		 &metadata,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests reading a volume group XML plist with failing allocations
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_metadata_read_volume_group_plist_malloc_failures(
+     void )
+{
+	int number_of_allocations = 0;
+	int result                = 0;
+	int test_number           = 0;
+
+	/* Determine the number of allocations
+	 */
+	fvde_test_malloc_attempts_before_fail = -1;
+
+	result = fvde_test_metadata_read_volume_group_plist_with_malloc_failure(
+	          1000000,
+	          &number_of_allocations );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FVDE_TEST_ASSERT_LESS_THAN_INT(
+	 "number_of_allocations",
+	 number_of_allocations,
+	 1000000 );
+
+	/* Test failing the last and the first allocation attempts
+	 */
+	for( test_number = number_of_allocations - 1;
+	     test_number >= ( number_of_allocations - 32 );
+	     test_number-- )
+	{
+		result = fvde_test_metadata_read_volume_group_plist_with_malloc_failure(
+		          test_number,
+		          NULL );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	result = fvde_test_metadata_read_volume_group_plist_with_malloc_failure(
+	          0,
+	          NULL );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -2267,6 +2410,18 @@ int main(
 	FVDE_TEST_RUN(
 	 "libfvde_metadata_get_physical_volume_descriptors",
 	 fvde_test_metadata_get_physical_volume_descriptors );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	FVDE_TEST_RUN(
+	 "libfvde_metadata_read_volume_group_plist_malloc_failures",
+	 fvde_test_metadata_read_volume_group_plist_malloc_failures );
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

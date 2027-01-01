@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #endif
 
+#include "fvde_test_function_hooks.h"
 #include "fvde_test_getopt.h"
 #include "fvde_test_libcerror.h"
 #include "fvde_test_libfvde.h"
@@ -38,6 +39,11 @@
 #include "fvde_test_memory.h"
 #include "fvde_test_unused.h"
 
+#include "../libfvde/libfvde_io_handle.h"
+#include "../libfvde/libfvde_physical_volume.h"
+#include "../libfvde/libfvde_physical_volume_descriptor.h"
+#include "../libfvde/libfvde_volume.h"
+#include "../libfvde/libfvde_volume_header.h"
 #include "../fvdetools/info_handle.h"
 
 uint8_t fvde_test_tools_info_handle_uuid[ 16 ] = {
@@ -1211,6 +1217,11 @@ int fvde_test_tools_info_handle_with_source(
 	libcerror_error_t *error   = NULL;
 	int result                 = 0;
 
+#if defined( FVDE_TEST_RWLOCK_HOOKS ) || defined( HAVE_FVDE_TEST_MEMORY )
+	int has_failed  = 0;
+	int test_number = 0;
+#endif
+
 	filenames[ 0 ] = source;
 	filenames[ 1 ] = _SYSTEM_STRING( "fvde_test_info_handle_nonexistent2" );
 
@@ -1377,6 +1388,81 @@ int fvde_test_tools_info_handle_with_source(
 	 "error",
 	 error );
 
+#if defined( FVDE_TEST_RWLOCK_HOOKS )
+
+	/* Test volume_fprint with failing read/write locks
+	 */
+	has_failed = 1;
+
+	for( test_number = 0;
+	     has_failed != 0;
+	     test_number++ )
+	{
+		fvde_test_rwlock_set_attempts_before_fail(
+		 0,
+		 test_number );
+
+		result = info_handle_volume_fprint(
+		          info_handle,
+		          &error );
+
+		has_failed = fvde_test_rwlock_reset_attempts_before_fail(
+		              0 );
+
+		if( has_failed != 0 )
+		{
+			FVDE_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FVDE_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( FVDE_TEST_RWLOCK_HOOKS ) */
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	/* Test volume_fprint with failing malloc
+	 */
+	has_failed = 1;
+
+	for( test_number = 0;
+	     has_failed != 0;
+	     test_number++ )
+	{
+		fvde_test_malloc_attempts_before_fail = test_number;
+
+		result = info_handle_volume_fprint(
+		          info_handle,
+		          &error );
+
+		has_failed = (int) ( fvde_test_malloc_attempts_before_fail == -1 );
+
+		fvde_test_malloc_attempts_before_fail = -1;
+
+		if( has_failed != 0 )
+		{
+			FVDE_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FVDE_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
+
 	/* Test free closing an open info handle
 	 */
 	result = info_handle_free(
@@ -1423,6 +1509,384 @@ on_error:
 	}
 	return( 0 );
 }
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+/* Tests the info_handle functions with internal values of the volume objects
+ * that are missing or not common
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_tools_info_handle_internal_values(
+     void )
+{
+	system_character_t *filenames[ 1 ] = { _SYSTEM_STRING( "fvde_test_info_handle_nonexistent" ) };
+	char buffer[ 2048 ];
+
+	FILE *notify_stream                                              = NULL;
+	info_handle_t *info_handle                                       = NULL;
+	libcerror_error_t *error                                         = NULL;
+	libfvde_internal_volume_t *internal_volume                       = NULL;
+	libfvde_io_handle_t *io_handle                                   = NULL;
+	libfvde_physical_volume_descriptor_t *physical_volume_descriptor = NULL;
+	libfvde_physical_volume_t *physical_volume                       = NULL;
+	libfvde_volume_header_t *volume_header                           = NULL;
+	size_t read_count                                                = 0;
+	int result                                                       = 0;
+
+	/* Initialize test
+	 */
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_volume_initialize(
+	          &( info_handle->volume ),
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_volume = (libfvde_internal_volume_t *) info_handle->volume;
+
+	/* Test signal abort with a volume without an IO handle
+	 */
+	io_handle                  = internal_volume->io_handle;
+	internal_volume->io_handle = NULL;
+
+	result = info_handle_signal_abort(
+	          info_handle,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	internal_volume->io_handle = io_handle;
+	io_handle                  = NULL;
+
+	/* Test open when the volume is already set
+	 */
+	result = info_handle_open(
+	          info_handle,
+	          filenames,
+	          1,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfvde_volume_free(
+	          &( info_handle->volume ),
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test printing volumes of a physical volume without an encryption method
+	 */
+	notify_stream = file_stream_open(
+	                 "fvde_test_tools_info_handle.log",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	info_handle->notify_stream = notify_stream;
+
+	result = libfvde_volume_header_initialize(
+	          &volume_header,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	volume_header->physical_volume_size = 1000;
+
+	result = libfvde_physical_volume_descriptor_initialize(
+	          &physical_volume_descriptor,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_physical_volume_initialize(
+	          &physical_volume,
+	          volume_header,
+	          physical_volume_descriptor,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_physical_volume_fprint(
+	          info_handle,
+	          0,
+	          physical_volume,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	info_handle->notify_stream = stdout;
+
+	result = file_stream_close(
+	          notify_stream );
+
+	notify_stream = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	notify_stream = file_stream_open(
+	                 "fvde_test_tools_info_handle.log",
+	                 FILE_STREAM_OPEN_READ );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	read_count = file_stream_read(
+	              notify_stream,
+	              buffer,
+	              2047 );
+
+	buffer[ read_count ] = 0;
+
+	result = file_stream_close(
+	          notify_stream );
+
+	notify_stream = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 narrow_string_search_string(
+	  buffer,
+	  "(1000 bytes)",
+	  read_count ) );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 narrow_string_search_string(
+	  buffer,
+	  "Unknown\n",
+	  read_count ) );
+
+	/* Clean up
+	 */
+	result = libfvde_physical_volume_free(
+	          &physical_volume,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_physical_volume_descriptor_free(
+	          &physical_volume_descriptor,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_volume_header_free(
+	          &volume_header,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( notify_stream != NULL )
+	{
+		file_stream_close(
+		 notify_stream );
+	}
+	if( physical_volume != NULL )
+	{
+		libfvde_physical_volume_free(
+		 &physical_volume,
+		 NULL );
+	}
+	if( physical_volume_descriptor != NULL )
+	{
+		libfvde_physical_volume_descriptor_free(
+		 &physical_volume_descriptor,
+		 NULL );
+	}
+	if( volume_header != NULL )
+	{
+		libfvde_volume_header_free(
+		 &volume_header,
+		 NULL );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfvde_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) && defined( HAVE_FVDE_TEST_MEMORY )
+
+/* Tests the info_handle functions with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_tools_info_handle_memory_set_failures(
+     void )
+{
+	libcerror_error_t *error     = NULL;
+	info_handle_t *info_handle   = NULL;
+	int result                   = 0;
+
+	/* Initialize test
+	 */
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = info_handle_set_key(
+	          info_handle,
+	          _SYSTEM_STRING( "000102030405060708090a0b0c0d0e0f" ),
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+	}
+	libcerror_error_free(
+	 &error );
+
+	/* Test free with a failing memory_set
+	 */
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+	}
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) && defined( HAVE_FVDE_TEST_MEMORY ) */
 
 /* The main program
  */
@@ -1495,6 +1959,22 @@ int main(
 		 fvde_test_tools_info_handle_with_source,
 		 source );
 	}
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+	FVDE_TEST_RUN(
+	 "info_handle_internal_values",
+	 fvde_test_tools_info_handle_internal_values );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) && defined( HAVE_FVDE_TEST_MEMORY )
+
+	FVDE_TEST_RUN(
+	 "info_handle_memory_set_failures",
+	 fvde_test_tools_info_handle_memory_set_failures );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) && defined( HAVE_FVDE_TEST_MEMORY ) */
+
 	return( EXIT_SUCCESS );
 
 on_error:

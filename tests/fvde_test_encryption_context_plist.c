@@ -22,12 +22,14 @@
 #include <common.h>
 #include <file_stream.h>
 #include <memory.h>
+#include <narrow_string.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
 #include <stdlib.h>
 #endif
 
+#include "fvde_test_file_io_handle.h"
 #include "fvde_test_libbfio.h"
 #include "fvde_test_libcaes.h"
 #include "fvde_test_libcerror.h"
@@ -116248,6 +116250,602 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+/* The XML plist used to test reading values with failing functions
+ */
+const char *fvde_test_encryption_context_plist_values_xml =
+	"<dict>"
+	"<key>ConversionInfo</key>"
+	"<dict><key>ConversionStatus</key><string>Complete</string></dict>"
+	"<key>CryptoUsers</key>"
+	"<array><dict><key>PassphraseWrappedKEKStruct</key><data>AAECAwQFBgc=</data></dict></array>"
+	"<key>WrappedVolumeKeys</key>"
+	"<array><dict></dict><dict><key>KEKWrappedVolumeKeyStruct</key><data>AAECAwQFBgc=</data></dict></array>"
+	"</dict>";
+
+/* Tests the libfvde_encryption_context_plist_read_file_io_handle function
+ * with a file IO handle that fails
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_encryption_context_plist_file_io_handle_failures(
+     void )
+{
+	fvde_test_file_io_handle_t io_handle;
+
+	libbfio_handle_t *file_io_handle          = NULL;
+	libcerror_error_t *error                  = NULL;
+	libfvde_encryption_context_plist_t *plist = NULL;
+	void *memset_result                       = NULL;
+	int result                                = 0;
+	int test_number                           = 0;
+
+	/* Initialize test
+	 */
+	memset_result = memory_set(
+	                 &io_handle,
+	                 0,
+	                 sizeof( fvde_test_file_io_handle_t ) );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	io_handle.data      = (const uint8_t *) fvde_test_encryption_context_plist_values_xml;
+	io_handle.data_size = narrow_string_length(
+	                       fvde_test_encryption_context_plist_values_xml );
+
+	result = fvde_test_file_io_handle_initialize(
+	          &file_io_handle,
+	          &io_handle,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test failing to retrieve the size, a short read and failing to close
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		result = libfvde_encryption_context_plist_initialize(
+		          &plist,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		io_handle.fail_get_size = (int) ( test_number == 0 );
+		io_handle.short_read    = (int) ( test_number == 1 );
+		io_handle.fail_close    = (int) ( test_number == 2 );
+
+		result = libfvde_encryption_context_plist_read_file_io_handle(
+		          plist,
+		          file_io_handle,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libfvde_encryption_context_plist_free(
+		          &plist,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Clean up
+	 */
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( plist != NULL )
+	{
+		libfvde_encryption_context_plist_free(
+		 &plist,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libfvde_encryption_context_plist functions with internal values
+ * that are missing, already set or out of bounds
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_encryption_context_plist_internal_values(
+     void )
+{
+	uint8_t key[ 16 ] = { 0 };
+
+	libcerror_error_t *error                                    = NULL;
+	libfvde_encryption_context_plist_t *plist                   = NULL;
+	libfvde_internal_encryption_context_plist_t *internal_plist = NULL;
+	size64_t data_size                                          = 0;
+	int result                                                  = 0;
+
+	/* Initialize test
+	 */
+	result = libfvde_encryption_context_plist_initialize(
+	          &plist,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_plist = (libfvde_internal_encryption_context_plist_t *) plist;
+
+	result = libfvde_encryption_context_plist_set_data(
+	          plist,
+	          (const uint8_t *) fvde_test_encryption_context_plist_values_xml,
+	          narrow_string_length(
+	           fvde_test_encryption_context_plist_values_xml ) + 1,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test copy data without a buffer
+	 */
+	result = libfvde_encryption_context_plist_copy_data(
+	          plist,
+	          NULL,
+	          16,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test set data and decrypt when the XML plist is already set
+	 */
+	result = libfvde_encryption_context_plist_set_data(
+	          plist,
+	          (const uint8_t *) fvde_test_encryption_context_plist_values_xml,
+	          narrow_string_length(
+	           fvde_test_encryption_context_plist_values_xml ) + 1,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	internal_plist->data_encrypted = (uint8_t *) memory_allocate(
+	                                              16 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "internal_plist->data_encrypted",
+	 internal_plist->data_encrypted );
+
+	internal_plist->data_size = 16;
+
+	result = libfvde_encryption_context_plist_decrypt(
+	          plist,
+	          key,
+	          128,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test decrypt and retrieving the data size with a data size that is out of bounds
+	 */
+	internal_plist->data_size = (size64_t) SSIZE_MAX + 1;
+
+	result = libfvde_encryption_context_plist_decrypt(
+	          plist,
+	          key,
+	          128,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfvde_encryption_context_plist_get_data_size(
+	          plist,
+	          &data_size,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FVDE_TEST_ASSERT_EQUAL_UINT64(
+	 "data_size",
+	 (uint64_t) data_size,
+	 (uint64_t) SSIZE_MAX + 1 );
+
+	/* Test set data without an end of string character
+	 */
+	result = libfvde_encryption_context_plist_free(
+	          &plist,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_encryption_context_plist_initialize(
+	          &plist,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_encryption_context_plist_set_data(
+	          plist,
+	          (const uint8_t *) fvde_test_encryption_context_plist_values_xml,
+	          narrow_string_length(
+	           fvde_test_encryption_context_plist_values_xml ),
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Clean up
+	 */
+	result = libfvde_encryption_context_plist_free(
+	          &plist,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( plist != NULL )
+	{
+		libfvde_encryption_context_plist_free(
+		 &plist,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+/* Sets the data of a new XML plist with a failing malloc
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_encryption_context_plist_set_data_with_malloc_failure(
+     int number_of_attempts,
+     int *number_of_allocations )
+{
+	libcerror_error_t *error                  = NULL;
+	libfvde_encryption_context_plist_t *plist = NULL;
+	int has_failed                            = 0;
+	int result                                = 0;
+
+	result = libfvde_encryption_context_plist_initialize(
+	          &plist,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fvde_test_malloc_attempts_before_fail = number_of_attempts;
+
+	result = libfvde_encryption_context_plist_set_data(
+	          plist,
+	          (const uint8_t *) fvde_test_encryption_context_plist_values_xml,
+	          narrow_string_length(
+	           fvde_test_encryption_context_plist_values_xml ) + 1,
+	          &error );
+
+	if( number_of_allocations != NULL )
+	{
+		*number_of_allocations = number_of_attempts - fvde_test_malloc_attempts_before_fail;
+	}
+	has_failed = fvde_test_memory_reset_attempts_before_fail(
+	              FVDE_TEST_MEMORY_FUNCTION_MALLOC );
+
+	if( result != 1 )
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "has_failed",
+		 has_failed,
+		 1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libfvde_encryption_context_plist_free(
+	          &plist,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( plist != NULL )
+	{
+		libfvde_encryption_context_plist_free(
+		 &plist,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libfvde_encryption_context_plist set data and get value functions
+ * with failing memory functions
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_encryption_context_plist_values_memory_failures(
+     void )
+{
+	libcerror_error_t *error                  = NULL;
+	libfvde_encryption_context_plist_t *plist = NULL;
+	uint8_t *value                            = NULL;
+	size_t value_size                         = 0;
+	int has_failed                            = 0;
+	int memory_function                       = 0;
+	int number_of_allocations                 = 0;
+	int result                                = 0;
+	int test_number                           = 0;
+	int value_index                           = 0;
+
+	/* Determine the number of allocations of set data
+	 */
+	result = fvde_test_encryption_context_plist_set_data_with_malloc_failure(
+	          1000000,
+	          &number_of_allocations );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FVDE_TEST_ASSERT_LESS_THAN_INT(
+	 "number_of_allocations",
+	 number_of_allocations,
+	 1000000 );
+
+	for( test_number = number_of_allocations - 1;
+	     test_number >= ( number_of_allocations - 16 );
+	     test_number-- )
+	{
+		result = fvde_test_encryption_context_plist_set_data_with_malloc_failure(
+		          test_number,
+		          NULL );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Test retrieving the values
+	 */
+	result = libfvde_encryption_context_plist_initialize(
+	          &plist,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_encryption_context_plist_set_data(
+	          plist,
+	          (const uint8_t *) fvde_test_encryption_context_plist_values_xml,
+	          narrow_string_length(
+	           fvde_test_encryption_context_plist_values_xml ) + 1,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( value_index = 0;
+	     value_index < 3;
+	     value_index++ )
+	{
+		for( memory_function = 0;
+		     memory_function < FVDE_TEST_MEMORY_NUMBER_OF_FUNCTIONS;
+		     memory_function++ )
+		{
+			has_failed = 1;
+
+			for( test_number = 0;
+			     has_failed != 0;
+			     test_number++ )
+			{
+				fvde_test_memory_set_attempts_before_fail(
+				 memory_function,
+				 test_number );
+
+				if( value_index == 0 )
+				{
+					result = libfvde_encryption_context_plist_get_conversion_status(
+					          plist,
+					          &value,
+					          &value_size,
+					          &error );
+				}
+				else if( value_index == 1 )
+				{
+					result = libfvde_encryption_context_plist_get_passphrase_wrapped_kek(
+					          plist,
+					          0,
+					          &value,
+					          &value_size,
+					          &error );
+				}
+				else
+				{
+					result = libfvde_encryption_context_plist_get_kek_wrapped_volume_key(
+					          plist,
+					          &value,
+					          &value_size,
+					          &error );
+				}
+				has_failed = fvde_test_memory_reset_attempts_before_fail(
+				              memory_function );
+
+				if( result == -1 )
+				{
+					FVDE_TEST_ASSERT_EQUAL_INT(
+					 "has_failed",
+					 has_failed,
+					 1 );
+
+					libcerror_error_free(
+					 &error );
+				}
+				else if( has_failed == 0 )
+				{
+					FVDE_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+				}
+				if( value != NULL )
+				{
+					memory_free(
+					 value );
+
+					value = NULL;
+				}
+			}
+		}
+	}
+	result = libfvde_encryption_context_plist_free(
+	          &plist,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( value != NULL )
+	{
+		memory_free(
+		 value );
+	}
+	if( plist != NULL )
+	{
+		libfvde_encryption_context_plist_free(
+		 &plist,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -116320,6 +116918,26 @@ int main(
 	 fvde_test_encryption_context_plist_get_kek_wrapped_volume_key );
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+	FVDE_TEST_RUN(
+	 "libfvde_encryption_context_plist_file_io_handle_failures",
+	 fvde_test_encryption_context_plist_file_io_handle_failures );
+
+	FVDE_TEST_RUN(
+	 "libfvde_encryption_context_plist_internal_values",
+	 fvde_test_encryption_context_plist_internal_values );
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	FVDE_TEST_RUN(
+	 "libfvde_encryption_context_plist_values_memory_failures",
+	 fvde_test_encryption_context_plist_values_memory_failures );
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

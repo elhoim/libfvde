@@ -398,7 +398,142 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfvde_io_handle_initialize function with a value that is already set
+ * and with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_io_handle_initialize_failures(
+     void )
+{
+	libcerror_error_t *error       = NULL;
+	libfvde_io_handle_t *io_handle = NULL;
+	int result                     = 0;
+
+	io_handle = (libfvde_io_handle_t *) 0x12345678UL;
+
+	result = libfvde_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	io_handle = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = libfvde_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NULL(
+		 "io_handle",
+		 io_handle );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( HAVE_FVDE_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+/* Tests the libfvde_io_handle_free function with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_io_handle_free_memory_failure(
+     void )
+{
+	libcerror_error_t *error       = NULL;
+	libfvde_io_handle_t *io_handle = NULL;
+	int has_failed                 = 0;
+	int result                     = 0;
+
+	result = libfvde_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = libfvde_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	has_failed = (int) ( fvde_test_memset_attempts_before_fail == -1 );
+
+	fvde_test_memset_attempts_before_fail = -1;
+
+	/* The failure does not occur if the memory function is not hooked
+	 */
+	if( has_failed != 0 )
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* The main program
  */
@@ -434,6 +569,22 @@ int main(
 
 	/* TODO: add tests for libfvde_io_handle_read_logical_volume_header
 	 */
+
+	FVDE_TEST_RUN(
+	 "libfvde_io_handle_initialize_failures",
+	 fvde_test_io_handle_initialize_failures );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	FVDE_TEST_RUN(
+	 "libfvde_io_handle_free_memory_failure",
+	 fvde_test_io_handle_free_memory_failure );
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #endif
 
+#include "fvde_test_file_io_handle.h"
 #include "fvde_test_functions.h"
 #include "fvde_test_getopt.h"
 #include "fvde_test_libbfio.h"
@@ -859,6 +860,106 @@ on_error:
 	return( 0 );
 }
 
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+/* Tests the libfvde_check_volume_signature_file_io_handle function
+ * with a file IO handle that fails
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_check_volume_signature_file_io_handle_failures(
+     void )
+{
+	uint8_t data[ 512 ] = { 0 };
+
+	fvde_test_file_io_handle_t io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	void *memset_result              = NULL;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	/* Initialize test
+	 */
+	memset_result = memory_set(
+	                 &io_handle,
+	                 0,
+	                 sizeof( fvde_test_file_io_handle_t ) );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	io_handle.data      = data;
+	io_handle.data_size = 512;
+
+	result = fvde_test_file_io_handle_initialize(
+	          &file_io_handle,
+	          &io_handle,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test failing to determine if open and failing to close
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		io_handle.fail_is_open = (int) ( test_number == 0 );
+		io_handle.fail_close   = (int) ( test_number == 1 );
+
+		result = libfvde_check_volume_signature_file_io_handle(
+		          file_io_handle,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Clean up
+	 */
+	io_handle.fail_close = 0;
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -967,6 +1068,14 @@ int main(
 		 source );
 	}
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+	FVDE_TEST_RUN(
+	 "libfvde_check_volume_signature_file_io_handle_failures",
+	 fvde_test_check_volume_signature_file_io_handle_failures );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 	return( EXIT_SUCCESS );
 

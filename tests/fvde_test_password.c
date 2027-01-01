@@ -889,6 +889,110 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
+#if defined( HAVE_FVDE_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+/* Tests the libfvde_password_pbkdf2 function with failing memory functions
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_password_pbkdf2_memory_failures(
+     void )
+{
+	/* The number of attempts of: malloc, memcpy, memset and realloc
+	 */
+	int number_of_fail_tests[ FVDE_TEST_MEMORY_NUMBER_OF_FUNCTIONS ] = { 2, 2, 2, 4 };
+
+	uint8_t expected_data[ 40 ];
+	uint8_t output_data[ 40 ];
+
+	libcerror_error_t *error = NULL;
+	int has_failed           = 0;
+	int memory_function      = 0;
+	int result               = 0;
+	int test_number          = 0;
+
+	result = libfvde_password_pbkdf2(
+	          (uint8_t *) "password",
+	          8,
+	          (uint8_t *) "salt",
+	          4,
+	          2,
+	          expected_data,
+	          40,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( memory_function = 0;
+	     memory_function < FVDE_TEST_MEMORY_NUMBER_OF_FUNCTIONS;
+	     memory_function++ )
+	{
+		for( test_number = 0;
+		     test_number < number_of_fail_tests[ memory_function ];
+		     test_number++ )
+		{
+			fvde_test_memory_set_attempts_before_fail(
+			 memory_function,
+			 test_number );
+
+			result = libfvde_password_pbkdf2(
+			          (uint8_t *) "password",
+			          8,
+			          (uint8_t *) "salt",
+			          4,
+			          2,
+			          output_data,
+			          40,
+			          &error );
+
+			has_failed = fvde_test_memory_reset_attempts_before_fail(
+			              memory_function );
+
+			/* A failure must not result in a different key
+			 */
+			if( result == 1 )
+			{
+				result = memory_compare(
+				          output_data,
+				          expected_data,
+				          40 );
+
+				FVDE_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 0 );
+			}
+			else
+			{
+				FVDE_TEST_ASSERT_EQUAL_INT(
+				 "has_failed",
+				 has_failed,
+				 1 );
+
+				FVDE_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+		}
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -917,6 +1021,18 @@ int main(
 	FVDE_TEST_RUN(
 	 "libfvde_password_copy_from_utf16_string",
 	 fvde_test_password_copy_from_utf16_string );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	FVDE_TEST_RUN(
+	 "libfvde_password_pbkdf2_memory_failures",
+	 fvde_test_password_pbkdf2_memory_failures );
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

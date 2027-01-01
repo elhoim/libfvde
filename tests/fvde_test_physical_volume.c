@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #endif
 
+#include "fvde_test_function_hooks.h"
 #include "fvde_test_libcerror.h"
 #include "fvde_test_libfvde.h"
 #include "fvde_test_macros.h"
@@ -709,6 +710,151 @@ on_error:
 	return( 0 );
 }
 
+#if defined( FVDE_TEST_RWLOCK_HOOKS )
+
+/* Tests the libfvde_physical_volume_initialize and free functions with failing read/write lock functions
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_physical_volume_initialize_lock_failures(
+     void )
+{
+	libcerror_error_t *error                                         = NULL;
+	libfvde_volume_header_t *volume_header                           = NULL;
+	libfvde_physical_volume_descriptor_t *physical_volume_descriptor = NULL;
+	libfvde_physical_volume_t *physical_volume                       = NULL;
+	int result                                                       = 0;
+
+	/* Initialize test
+	 */
+	result = libfvde_volume_header_initialize(
+	          &volume_header,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_physical_volume_descriptor_initialize(
+	          &physical_volume_descriptor,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fvde_test_pthread_rwlock_init_attempts_before_fail = 0;
+
+	result = libfvde_physical_volume_initialize(
+	          &physical_volume,
+	          volume_header,
+	          physical_volume_descriptor,
+	          &error );
+
+	fvde_test_pthread_rwlock_init_attempts_before_fail = -1;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NULL(
+	 "physical_volume",
+	 physical_volume );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfvde_physical_volume_initialize(
+	          &physical_volume,
+	          volume_header,
+	          physical_volume_descriptor,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fvde_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = libfvde_physical_volume_free(
+	          &physical_volume,
+	          &error );
+
+	fvde_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libfvde_volume_header_free(
+	          &volume_header,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_physical_volume_descriptor_free(
+	          &physical_volume_descriptor,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	fvde_test_pthread_rwlock_init_attempts_before_fail    = -1;
+	fvde_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( physical_volume != NULL )
+	{
+		libfvde_physical_volume_free(
+		 &physical_volume,
+		 NULL );
+	}
+	if( physical_volume_descriptor != NULL )
+	{
+		libfvde_physical_volume_descriptor_free(
+		 &physical_volume_descriptor,
+		 NULL );
+	}
+	if( volume_header != NULL )
+	{
+		libfvde_volume_header_free(
+		 &volume_header,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( FVDE_TEST_RWLOCK_HOOKS ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* Tests the libfvde_physical_volume_free function
@@ -749,6 +895,207 @@ on_error:
 	return( 0 );
 }
 
+#if defined( FVDE_TEST_RWLOCK_HOOKS )
+
+/* Calls a libfvde_physical_volume function that grabs the read/write lock
+ * Returns the result of the function
+ */
+int fvde_test_physical_volume_call_locked_function(
+     libfvde_physical_volume_t *physical_volume,
+     int function_index,
+     libcerror_error_t **error )
+{
+	uint8_t data[ 16 ];
+
+	size64_t size              = 0;
+	uint32_t encryption_method = 0;
+	int result                 = 0;
+
+	switch( function_index )
+	{
+		case 0:
+			result = (int) libfvde_physical_volume_get_identifier(
+			          physical_volume,
+			          data,
+			          16,
+			          error );
+			break;
+
+		case 1:
+			result = (int) libfvde_physical_volume_get_encryption_method(
+			          physical_volume,
+			          &encryption_method,
+			          error );
+			break;
+
+		case 2:
+			result = (int) libfvde_physical_volume_get_size(
+			          physical_volume,
+			          &size,
+			          error );
+			break;
+
+		default:
+			break;
+	}
+	return( result );
+}
+
+/* Tests the libfvde_physical_volume functions with failing read/write lock functions
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_physical_volume_lock_failures(
+     void )
+{
+	libcerror_error_t *error                                         = NULL;
+	libfvde_physical_volume_descriptor_t *physical_volume_descriptor = NULL;
+	libfvde_physical_volume_t *physical_volume                       = NULL;
+	libfvde_volume_header_t *volume_header                           = NULL;
+	int fail_unlock                                                  = 0;
+	int function_index                                               = 0;
+	int has_failed                                                   = 0;
+	int result                                                       = 0;
+	int test_number                                                  = 0;
+
+	/* Initialize test
+	 */
+	result = libfvde_volume_header_initialize(
+	          &volume_header,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_physical_volume_descriptor_initialize(
+	          &physical_volume_descriptor,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_physical_volume_initialize(
+	          &physical_volume,
+	          volume_header,
+	          physical_volume_descriptor,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( function_index = 0;
+	     function_index < 3;
+	     function_index++ )
+	{
+		for( fail_unlock = 0;
+		     fail_unlock < 2;
+		     fail_unlock++ )
+		{
+			has_failed = 1;
+
+			/* Nested libraries use read/write locks as well
+			 */
+			for( test_number = 0;
+			     has_failed != 0;
+			     test_number++ )
+			{
+				fvde_test_rwlock_set_attempts_before_fail(
+				 fail_unlock,
+				 test_number );
+
+				result = fvde_test_physical_volume_call_locked_function(
+				          physical_volume,
+				          function_index,
+				          &error );
+
+				has_failed = fvde_test_rwlock_reset_attempts_before_fail(
+				              fail_unlock );
+
+				if( has_failed != 0 )
+				{
+					FVDE_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 -1 );
+
+					FVDE_TEST_ASSERT_IS_NOT_NULL(
+					 "error",
+					 error );
+				}
+				libcerror_error_free(
+				 &error );
+			}
+		}
+	}
+	/* Clean up
+	 */
+	result = libfvde_physical_volume_free(
+	          &physical_volume,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_physical_volume_descriptor_free(
+	          &physical_volume_descriptor,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_volume_header_free(
+	          &volume_header,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	fvde_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+	fvde_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+	fvde_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( physical_volume != NULL )
+	{
+		libfvde_physical_volume_free(
+		 &physical_volume,
+		 NULL );
+	}
+	if( physical_volume_descriptor != NULL )
+	{
+		libfvde_physical_volume_descriptor_free(
+		 &physical_volume_descriptor,
+		 NULL );
+	}
+	if( volume_header != NULL )
+	{
+		libfvde_volume_header_free(
+		 &volume_header,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( FVDE_TEST_RWLOCK_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -773,6 +1120,18 @@ int main(
 	FVDE_TEST_RUN(
 	 "libfvde_physical_volume_get_properties",
 	 fvde_test_physical_volume_get_properties );
+
+#if defined( FVDE_TEST_RWLOCK_HOOKS )
+
+	FVDE_TEST_RUN(
+	 "libfvde_physical_volume_initialize_lock_failures",
+	 fvde_test_physical_volume_initialize_lock_failures );
+
+	FVDE_TEST_RUN(
+	 "libfvde_physical_volume_lock_failures",
+	 fvde_test_physical_volume_lock_failures );
+
+#endif /* defined( FVDE_TEST_RWLOCK_HOOKS ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

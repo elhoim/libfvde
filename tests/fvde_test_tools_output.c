@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #endif
 
+#include "fvde_test_function_hooks.h"
 #include "fvde_test_libcerror.h"
 #include "fvde_test_macros.h"
 #include "fvde_test_unused.h"
@@ -62,6 +63,24 @@ int fvde_test_tools_output_initialize(
 	FVDE_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+	/* Test error cases
+	 */
+	result = fvdetools_output_initialize(
+	          _IOFBF + _IOLBF + _IONBF + 1,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
 
 	return( 1 );
 
@@ -320,6 +339,80 @@ on_error:
 	return( 0 );
 }
 
+#if defined( FVDE_TEST_FUNCTION_HOOKS )
+
+/* Tests the fvdetools_output_initialize function with a failing setvbuf
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_tools_output_initialize_failures(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	fvde_test_setvbuf_attempts_before_fail = 0;
+
+	result = fvdetools_output_initialize(
+	          _IONBF,
+	          &error );
+
+	if( fvde_test_setvbuf_attempts_before_fail != -1 )
+	{
+		fvde_test_setvbuf_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+	}
+	libcerror_error_free(
+	 &error );
+
+	fvde_test_setvbuf_attempts_before_fail = 1;
+
+	result = fvdetools_output_initialize(
+	          _IONBF,
+	          &error );
+
+	if( fvde_test_setvbuf_attempts_before_fail != -1 )
+	{
+		fvde_test_setvbuf_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+	}
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( FVDE_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -346,6 +439,14 @@ int main(
 	FVDE_TEST_RUN(
 	 "fvdetools_output_version_fprint",
 	 fvde_test_tools_output_version_fprint );
+
+#if defined( FVDE_TEST_FUNCTION_HOOKS )
+
+	FVDE_TEST_RUN(
+	 "fvdetools_output_initialize_failures",
+	 fvde_test_tools_output_initialize_failures );
+
+#endif /* defined( FVDE_TEST_FUNCTION_HOOKS ) */
 
 	return( EXIT_SUCCESS );
 

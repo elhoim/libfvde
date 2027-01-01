@@ -162,11 +162,15 @@ stamp-h[1-9]
 /tests/fvde_test_segment_descriptor
 /tests/fvde_test_support
 /tests/fvde_test_tools_byte_size_string
+/tests/fvde_test_tools_fvdeinfo
+/tests/fvde_test_tools_fvdemount
+/tests/fvde_test_tools_fvdewipekey
 /tests/fvde_test_tools_getopt
 /tests/fvde_test_tools_info_handle
 /tests/fvde_test_tools_input
 /tests/fvde_test_tools_mount_file_entry
 /tests/fvde_test_tools_mount_file_system
+/tests/fvde_test_tools_mount_fuse
 /tests/fvde_test_tools_mount_handle
 /tests/fvde_test_tools_output
 /tests/fvde_test_tools_signal

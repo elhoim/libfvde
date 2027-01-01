@@ -501,6 +501,240 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the fvdetools_getopt functions with values that require wrapping or do not fit
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_tools_getopt_limits(
+     void )
+{
+	fvdetools_option_t options[ 5 ] = {
+		{ 'a', "first_argument_with_a_long_name", "first option" },
+		{ 'b', "second_argument_with_a_long_name", "second option" },
+		{ 'c', NULL, "third option" },
+		{ 'd', "fourth_argument_with_a_long_name_that_fills_the_line_0123456789", "fourth option" },
+		{ 0, "source", "the source" } };
+
+	system_character_t options_string[ 16 ];
+	char buffer[ 1024 ];
+
+	FILE *file_stream   = NULL;
+	char *search_result = NULL;
+	size_t read_count   = 0;
+	int result          = 0;
+
+	/* Test an options string that has no space for the end of string character
+	 * The options string is "a:b:cd:"
+	 */
+	result = fvdetools_getopt_get_options_string(
+	          options,
+	          5,
+	          options_string,
+	          7 );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	result = fvdetools_getopt_get_options_string(
+	          options,
+	          5,
+	          options_string,
+	          6 );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	result = fvdetools_getopt_get_options_string(
+	          options,
+	          5,
+	          options_string,
+	          8 );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test that nothing is printed with a line length or start index that is out of bounds
+	 */
+	file_stream = file_stream_open(
+	               _SYSTEM_STRING( "fvde_test_tools_getopt.log" ),
+	               FILE_STREAM_OPEN_WRITE );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	fvdetools_getopt_wrapped_fprint(
+	 file_stream,
+	 0,
+	 0,
+	 "",
+	 "text",
+	 4 );
+
+	fvdetools_getopt_wrapped_fprint(
+	 file_stream,
+	 80,
+	 -1,
+	 "",
+	 "text",
+	 4 );
+
+	fvdetools_getopt_wrapped_fprint(
+	 file_stream,
+	 80,
+	 80,
+	 "",
+	 "text",
+	 4 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	file_stream = file_stream_open(
+	               _SYSTEM_STRING( "fvde_test_tools_getopt.log" ),
+	               FILE_STREAM_OPEN_READ );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	read_count = file_stream_read(
+	              file_stream,
+	              buffer,
+	              sizeof( buffer ) );
+
+	FVDE_TEST_ASSERT_EQUAL_SIZE(
+	 "read_count",
+	 read_count,
+	 (size_t) 0 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Test that long usage information is wrapped, the program name "fvdetest"
+	 * gives continuation lines a prefix of 15 characters
+	 */
+	file_stream = file_stream_open(
+	               _SYSTEM_STRING( "fvde_test_tools_getopt.log" ),
+	               FILE_STREAM_OPEN_WRITE );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	fvdetools_getopt_usage_fprint(
+	 file_stream,
+	 "fvdetest",
+	 NULL,
+	 options,
+	 5 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	file_stream = file_stream_open(
+	               _SYSTEM_STRING( "fvde_test_tools_getopt.log" ),
+	               FILE_STREAM_OPEN_READ );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	read_count = file_stream_read(
+	              file_stream,
+	              buffer,
+	              sizeof( buffer ) - 1 );
+
+	FVDE_TEST_ASSERT_GREATER_THAN_INT(
+	 "read_count",
+	 (int) read_count,
+	 0 );
+
+	buffer[ read_count ] = 0;
+
+	search_result = narrow_string_search_string(
+	                 buffer,
+	                 "\n                [ -b second",
+	                 read_count );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 search_result );
+
+	search_result = narrow_string_search_string(
+	                 buffer,
+	                 "\n                [ -d fourth",
+	                 read_count );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 search_result );
+
+	search_result = narrow_string_search_string(
+	                 buffer,
+	                 "\n                [ -c ]",
+	                 read_count );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 search_result );
+
+	search_result = narrow_string_search_string(
+	                 buffer,
+	                 "\n                source",
+	                 read_count );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 search_result );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	return( 1 );
+
+on_error:
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -527,6 +761,10 @@ int main(
 	FVDE_TEST_RUN(
 	 "fvdetools_getopt_usage_fprint",
 	 fvde_test_tools_getopt_usage_fprint );
+
+	FVDE_TEST_RUN(
+	 "fvdetools_getopt_limits",
+	 fvde_test_tools_getopt_limits );
 
 	return( EXIT_SUCCESS );
 
