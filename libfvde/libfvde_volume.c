@@ -1022,7 +1022,7 @@ int libfvde_volume_open_physical_volume_files(
 			 error,
 			 LIBCERROR_ERROR_DOMAIN_IO,
 			 LIBCERROR_IO_ERROR_OPEN_FAILED,
-			 "%s: unable to open physical volume file: %" PRIs_SYSTEM ".",
+			 "%s: unable to open physical volume file: %s.",
 			 function,
 			 filenames[ physical_volume_index ] );
 
@@ -1062,6 +1062,7 @@ int libfvde_volume_open_physical_volume_files(
 	{
 		internal_volume->physical_volume_file_io_pool                    = file_io_pool;
 		internal_volume->physical_volume_file_io_pool_created_in_library = 1;
+		file_io_pool                                                     = NULL;
 	}
 #if defined( HAVE_LIBFVDE_MULTI_THREAD_SUPPORT )
 	if( libcthreads_read_write_lock_release_for_write(
@@ -1078,11 +1079,11 @@ int libfvde_volume_open_physical_volume_files(
 		goto on_error;
 	}
 #endif
-	if( result == -1 )
+	if( result != 1 )
 	{
 		goto on_error;
 	}
-	return( 1 );
+	return( result );
 
 on_error:
 	if( file_io_pool != NULL )
@@ -1239,7 +1240,7 @@ int libfvde_volume_open_physical_volume_files_wide(
 			 error,
 			 LIBCERROR_ERROR_DOMAIN_IO,
 			 LIBCERROR_IO_ERROR_OPEN_FAILED,
-			 "%s: unable to open physical volume file: %" PRIs_SYSTEM ".",
+			 "%s: unable to open physical volume file: %ls.",
 			 function,
 			 filenames[ physical_volume_index ] );
 
@@ -1279,6 +1280,7 @@ int libfvde_volume_open_physical_volume_files_wide(
 	{
 		internal_volume->physical_volume_file_io_pool                    = file_io_pool;
 		internal_volume->physical_volume_file_io_pool_created_in_library = 1;
+		file_io_pool                                                     = NULL;
 	}
 #if defined( HAVE_LIBFVDE_MULTI_THREAD_SUPPORT )
 	if( libcthreads_read_write_lock_release_for_write(
@@ -1295,11 +1297,11 @@ int libfvde_volume_open_physical_volume_files_wide(
 		goto on_error;
 	}
 #endif
-	if( result == -1 )
+	if( result != 1 )
 	{
 		goto on_error;
 	}
-	return( 1 );
+	return( result );
 
 on_error:
 	if( file_io_pool != NULL )
@@ -3024,7 +3026,7 @@ int libfvde_volume_read_encrypted_root_plist(
 		 error,
 		 LIBCERROR_ERROR_DOMAIN_IO,
 		 LIBCERROR_IO_ERROR_READ_FAILED,
-		 "%s: unable to read encrypted root plist file: %s.",
+		 "%s: unable to read encrypted root plist file: %ls.",
 		 function,
 		 filename );
 
@@ -3143,7 +3145,7 @@ int libfvde_volume_read_encrypted_root_plist_wide(
 		 error,
 		 LIBCERROR_ERROR_DOMAIN_IO,
 		 LIBCERROR_IO_ERROR_READ_FAILED,
-		 "%s: unable to read encrypted root plist file: %s.",
+		 "%s: unable to read encrypted root plist file: %ls.",
 		 function,
 		 filename );
 
