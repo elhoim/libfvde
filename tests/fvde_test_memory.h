@@ -59,6 +59,25 @@ extern int fvde_test_memset_attempts_before_fail;
 
 extern int fvde_test_realloc_attempts_before_fail;
 
+/* The memory functions that can be made to fail
+ */
+enum FVDE_TEST_MEMORY_FUNCTIONS
+{
+	FVDE_TEST_MEMORY_FUNCTION_MALLOC		= 0,
+	FVDE_TEST_MEMORY_FUNCTION_MEMCPY		= 1,
+	FVDE_TEST_MEMORY_FUNCTION_MEMSET		= 2,
+	FVDE_TEST_MEMORY_FUNCTION_REALLOC		= 3,
+
+	FVDE_TEST_MEMORY_NUMBER_OF_FUNCTIONS		= 4
+};
+
+void fvde_test_memory_set_attempts_before_fail(
+      int memory_function,
+      int number_of_attempts );
+
+int fvde_test_memory_reset_attempts_before_fail(
+     int memory_function );
+
 #endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
 
 #if defined( __cplusplus )

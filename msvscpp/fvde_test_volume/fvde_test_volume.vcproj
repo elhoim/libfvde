@@ -176,6 +176,14 @@
 			UniqueIdentifier="{4FC737F1-C7A5-4376-A066-2A32D752A2FF}"
 			>
 			<File
+				RelativePath="..\..\tests\fvde_test_file_io_handle.c"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fvde_test_function_hooks.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\fvde_test_functions.c"
 				>
 			</File>
@@ -188,6 +196,10 @@
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\fvde_test_synthetic_volume.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\fvde_test_volume.c"
 				>
 			</File>
@@ -197,6 +209,14 @@
 			Filter="h;hpp;hxx;hm;inl;inc;xsd"
 			UniqueIdentifier="{93995380-89BD-4b04-88EB-625FBE52EBFB}"
 			>
+			<File
+				RelativePath="..\..\tests\fvde_test_file_io_handle.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fvde_test_function_hooks.h"
+				>
+			</File>
 			<File
 				RelativePath="..\..\tests\fvde_test_functions.h"
 				>
@@ -239,6 +259,10 @@
 			</File>
 			<File
 				RelativePath="..\..\tests\fvde_test_memory.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fvde_test_synthetic_volume.h"
 				>
 			</File>
 			<File

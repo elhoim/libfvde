@@ -1467,6 +1467,277 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_entry functions with more logical volumes than supported,
+ * a logical volume index that is out of bounds and failing malloc
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_tools_mount_file_entry_limits(
+     void )
+{
+	libcerror_error_t *error           = NULL;
+	mount_file_entry_t *file_entry     = NULL;
+	mount_file_entry_t *sub_file_entry = NULL;
+	mount_file_system_t *file_system   = NULL;
+	size64_t size                      = 0;
+	int number_of_sub_file_entries     = 0;
+	int result                         = 0;
+	int volume_index                   = 0;
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+	int has_failed  = 0;
+	int test_number = 0;
+#endif
+
+	/* Initialize test
+	 */
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/fvde" ),
+	          6,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          -1,
+	          NULL,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_append_logical_volume(
+	          file_system,
+	          NULL,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	/* Test retrieving a sub file entry with failing malloc
+	 */
+	has_failed = 1;
+
+	for( test_number = 0;
+	     has_failed != 0;
+	     test_number++ )
+	{
+		fvde_test_malloc_attempts_before_fail = test_number;
+
+		result = mount_file_entry_get_sub_file_entry_by_index(
+		          file_entry,
+		          0,
+		          &sub_file_entry,
+		          &error );
+
+		has_failed = (int) ( fvde_test_malloc_attempts_before_fail == -1 );
+
+		fvde_test_malloc_attempts_before_fail = -1;
+
+		if( has_failed != 0 )
+		{
+			FVDE_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FVDE_TEST_ASSERT_IS_NULL(
+			 "sub_file_entry",
+			 sub_file_entry );
+
+			FVDE_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		else
+		{
+			FVDE_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = mount_file_entry_free(
+			          &sub_file_entry,
+			          &error );
+
+			FVDE_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
+
+	/* Test the maximum of 99 logical volumes
+	 */
+	for( volume_index = 1;
+	     volume_index < 99;
+	     volume_index++ )
+	{
+		result = mount_file_system_append_logical_volume(
+		          file_system,
+		          NULL,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "number_of_sub_file_entries",
+	 number_of_sub_file_entries,
+	 99 );
+
+	result = mount_file_system_append_logical_volume(
+	          file_system,
+	          NULL,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test a logical volume index that is out of bounds
+	 */
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          100,
+	          _SYSTEM_STRING( "fvde101" ),
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_get_size(
+	          file_entry,
+	          &size,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( sub_file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &sub_file_entry,
+		 NULL );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* Tests the mount_file_entry functions with an opened volume
  * Returns 1 if successful or 0 if not
  */
@@ -1706,6 +1977,10 @@ int main(
 		 fvde_test_tools_mount_file_entry_with_source,
 		 source );
 	}
+	FVDE_TEST_RUN(
+	 "mount_file_entry_limits",
+	 fvde_test_tools_mount_file_entry_limits );
+
 	return( EXIT_SUCCESS );
 
 on_error:

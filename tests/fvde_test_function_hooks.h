@@ -55,7 +55,42 @@ extern int fvde_test_fclose_attempts_before_fail;
 
 extern int fvde_test_fprintf_attempts_before_fail;
 
+extern int fvde_test_localeconv_attempts_before_fail;
+
+extern int fvde_test_setvbuf_attempts_before_fail;
+
+extern int fvde_test_snprintf_attempts_before_fail;
+
 extern int fvde_test_signal_attempts_before_fail;
+
+#if defined( HAVE_TERMIOS_H )
+
+extern int fvde_test_tcsetattr_attempts_before_fail;
+
+#endif /* defined( HAVE_TERMIOS_H ) */
+
+#if defined( HAVE_MULTI_THREAD_SUPPORT ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI )
+
+#define FVDE_TEST_RWLOCK_HOOKS	1
+
+extern int fvde_test_pthread_rwlock_init_attempts_before_fail;
+
+extern int fvde_test_pthread_rwlock_destroy_attempts_before_fail;
+
+extern int fvde_test_pthread_rwlock_rdlock_attempts_before_fail;
+
+extern int fvde_test_pthread_rwlock_wrlock_attempts_before_fail;
+
+extern int fvde_test_pthread_rwlock_unlock_attempts_before_fail;
+
+void fvde_test_rwlock_set_attempts_before_fail(
+      int fail_unlock,
+      int number_of_attempts );
+
+int fvde_test_rwlock_reset_attempts_before_fail(
+     int fail_unlock );
+
+#endif /* defined( HAVE_MULTI_THREAD_SUPPORT ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) */
 
 #endif /* defined( FVDE_TEST_FUNCTION_HOOKS ) */
 

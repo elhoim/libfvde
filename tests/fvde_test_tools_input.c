@@ -42,8 +42,10 @@
 #include <unistd.h>
 #endif
 
+#include "fvde_test_function_hooks.h"
 #include "fvde_test_libcerror.h"
 #include "fvde_test_macros.h"
+#include "fvde_test_memory.h"
 #include "fvde_test_unused.h"
 
 #include "../fvdetools/fvdetools_input.h"
@@ -68,6 +70,9 @@ int fvde_test_tools_input_prompt_for_password(
 	FILE *output_stream      = NULL;
 	char *slave_name         = NULL;
 	ssize_t write_count      = 0;
+#if defined( FVDE_TEST_FUNCTION_HOOKS ) || defined( HAVE_FVDE_TEST_MEMORY )
+	int character            = 0;
+#endif
 	int master_fd            = -1;
 	struct termios slave_termios;
 #endif
@@ -290,6 +295,164 @@ int fvde_test_tools_input_prompt_for_password(
 					 "result",
 					 result,
 					 0 );
+
+#if defined( FVDE_TEST_FUNCTION_HOOKS )
+
+					/* Test failing to turn off echo
+					 */
+					write_count = write(
+					               master_fd,
+					               "a\n",
+					               2 );
+
+					FVDE_TEST_ASSERT_EQUAL_SSIZE(
+					 "write_count",
+					 write_count,
+					 (ssize_t) 2 );
+
+					fvde_test_tcsetattr_attempts_before_fail = 0;
+
+					result = fvdetools_prompt_for_password(
+					          output_stream,
+					          _SYSTEM_STRING( "Password" ),
+					          password,
+					          64,
+					          &error );
+
+					if( fvde_test_tcsetattr_attempts_before_fail != -1 )
+					{
+						fvde_test_tcsetattr_attempts_before_fail = -1;
+
+						FVDE_TEST_ASSERT_EQUAL_INT(
+						 "result",
+						 result,
+						 1 );
+					}
+					else
+					{
+						FVDE_TEST_ASSERT_EQUAL_INT(
+						 "result",
+						 result,
+						 -1 );
+
+						FVDE_TEST_ASSERT_IS_NOT_NULL(
+						 "error",
+						 error );
+
+						/* The prompt failed before reading the line
+						 */
+						do
+						{
+							character = getchar();
+						}
+						while( ( character != '\n' )
+						    && ( character != EOF ) );
+					}
+					libcerror_error_free(
+					 &error );
+
+					/* Test failing to restore the terminal settings
+					 */
+					write_count = write(
+					               master_fd,
+					               "a\n",
+					               2 );
+
+					FVDE_TEST_ASSERT_EQUAL_SSIZE(
+					 "write_count",
+					 write_count,
+					 (ssize_t) 2 );
+
+					fvde_test_tcsetattr_attempts_before_fail = 1;
+
+					result = fvdetools_prompt_for_password(
+					          output_stream,
+					          _SYSTEM_STRING( "Password" ),
+					          password,
+					          64,
+					          &error );
+
+					if( fvde_test_tcsetattr_attempts_before_fail != -1 )
+					{
+						fvde_test_tcsetattr_attempts_before_fail = -1;
+
+						FVDE_TEST_ASSERT_EQUAL_INT(
+						 "result",
+						 result,
+						 1 );
+					}
+					else
+					{
+						FVDE_TEST_ASSERT_EQUAL_INT(
+						 "result",
+						 result,
+						 -1 );
+
+						FVDE_TEST_ASSERT_IS_NOT_NULL(
+						 "error",
+						 error );
+					}
+					libcerror_error_free(
+					 &error );
+
+#endif /* defined( FVDE_TEST_FUNCTION_HOOKS ) */
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+					/* Test failing to copy the terminal settings
+					 */
+					write_count = write(
+					               master_fd,
+					               "a\n",
+					               2 );
+
+					FVDE_TEST_ASSERT_EQUAL_SSIZE(
+					 "write_count",
+					 write_count,
+					 (ssize_t) 2 );
+
+					fvde_test_memcpy_attempts_before_fail = 0;
+
+					result = fvdetools_prompt_for_password(
+					          output_stream,
+					          _SYSTEM_STRING( "Password" ),
+					          password,
+					          64,
+					          &error );
+
+					if( fvde_test_memcpy_attempts_before_fail != -1 )
+					{
+						fvde_test_memcpy_attempts_before_fail = -1;
+
+						FVDE_TEST_ASSERT_EQUAL_INT(
+						 "result",
+						 result,
+						 1 );
+					}
+					else
+					{
+						FVDE_TEST_ASSERT_EQUAL_INT(
+						 "result",
+						 result,
+						 -1 );
+
+						FVDE_TEST_ASSERT_IS_NOT_NULL(
+						 "error",
+						 error );
+
+						/* The prompt failed before reading the line
+						 */
+						do
+						{
+							character = getchar();
+						}
+						while( ( character != '\n' )
+						    && ( character != EOF ) );
+					}
+					libcerror_error_free(
+					 &error );
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
 
 					/* Test password buffer too small
 					 */

@@ -38,6 +38,8 @@
 #include "fvde_test_memory.h"
 #include "fvde_test_unused.h"
 
+#include "../libfvde/libfvde_io_handle.h"
+#include "../libfvde/libfvde_volume.h"
 #include "../fvdetools/mount_file_entry.h"
 #include "../fvdetools/mount_handle.h"
 
@@ -1482,6 +1484,264 @@ on_error:
 	return( 0 );
 }
 
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+/* Tests the mount_handle functions with internal values that are missing
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_tools_mount_handle_internal_values(
+     void )
+{
+	system_character_t *filenames[ 1 ] = { _SYSTEM_STRING( "fvde_test_mount_handle_nonexistent" ) };
+
+	libcerror_error_t *error                   = NULL;
+	libfvde_internal_volume_t *internal_volume = NULL;
+	libfvde_io_handle_t *io_handle             = NULL;
+	mount_file_entry_t *file_entry             = NULL;
+	mount_handle_t *mount_handle               = NULL;
+	int result                                 = 0;
+
+	/* Initialize test
+	 */
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          1,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_volume_initialize(
+	          &( mount_handle->volume ),
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_volume = (libfvde_internal_volume_t *) mount_handle->volume;
+
+	/* Test signal abort with a volume without an IO handle
+	 */
+	io_handle                  = internal_volume->io_handle;
+	internal_volume->io_handle = NULL;
+
+	result = mount_handle_signal_abort(
+	          mount_handle,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	internal_volume->io_handle = io_handle;
+	io_handle                  = NULL;
+
+	/* Test open when the volume is already set
+	 */
+	result = mount_handle_open(
+	          mount_handle,
+	          filenames,
+	          1,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfvde_volume_free(
+	          &( mount_handle->volume ),
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test retrieving the file entry of a missing logical volume
+	 */
+	result = mount_handle_set_path_prefix(
+	          mount_handle,
+	          _SYSTEM_STRING( "/fvde" ),
+	          6,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_append_logical_volume(
+	          mount_handle->file_system,
+	          NULL,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_get_file_entry_by_path(
+	          mount_handle,
+	          _SYSTEM_STRING( "/fvde1" ),
+	          &file_entry,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfvde_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) && defined( HAVE_FVDE_TEST_MEMORY )
+
+/* Tests the mount_handle functions with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_tools_mount_handle_memory_set_failures(
+     void )
+{
+	libcerror_error_t *error     = NULL;
+	mount_handle_t *mount_handle = NULL;
+	int result                   = 0;
+
+	/* Initialize test
+	 */
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          1,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = mount_handle_set_key(
+	          mount_handle,
+	          _SYSTEM_STRING( "000102030405060708090a0b0c0d0e0f" ),
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+	}
+	libcerror_error_free(
+	 &error );
+
+	/* Test free with a failing memory_set
+	 */
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+	}
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) && defined( HAVE_FVDE_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1553,6 +1813,22 @@ int main(
 		 fvde_test_tools_mount_handle_with_source,
 		 source );
 	}
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+	FVDE_TEST_RUN(
+	 "mount_handle_internal_values",
+	 fvde_test_tools_mount_handle_internal_values );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) && defined( HAVE_FVDE_TEST_MEMORY )
+
+	FVDE_TEST_RUN(
+	 "mount_handle_memory_set_failures",
+	 fvde_test_tools_mount_handle_memory_set_failures );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) && defined( HAVE_FVDE_TEST_MEMORY ) */
+
 	return( EXIT_SUCCESS );
 
 on_error:

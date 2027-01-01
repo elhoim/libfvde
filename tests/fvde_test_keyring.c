@@ -270,7 +270,142 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfvde_keyring_initialize function with a value that is already set
+ * and with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_keyring_initialize_failures(
+     void )
+{
+	libcerror_error_t *error   = NULL;
+	libfvde_keyring_t *keyring = NULL;
+	int result                 = 0;
+
+	keyring = (libfvde_keyring_t *) 0x12345678UL;
+
+	result = libfvde_keyring_initialize(
+	          &keyring,
+	          &error );
+
+	keyring = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = libfvde_keyring_initialize(
+	          &keyring,
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NULL(
+		 "keyring",
+		 keyring );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( HAVE_FVDE_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+/* Tests the libfvde_keyring_free function with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_keyring_free_memory_failure(
+     void )
+{
+	libcerror_error_t *error   = NULL;
+	libfvde_keyring_t *keyring = NULL;
+	int has_failed             = 0;
+	int result                 = 0;
+
+	result = libfvde_keyring_initialize(
+	          &keyring,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = libfvde_keyring_free(
+	          &keyring,
+	          &error );
+
+	has_failed = (int) ( fvde_test_memset_attempts_before_fail == -1 );
+
+	fvde_test_memset_attempts_before_fail = -1;
+
+	/* The failure does not occur if the memory function is not hooked
+	 */
+	if( has_failed != 0 )
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* The main program
  */
@@ -296,6 +431,22 @@ int main(
 	FVDE_TEST_RUN(
 	 "libfvde_keyring_free",
 	 fvde_test_keyring_free );
+
+	FVDE_TEST_RUN(
+	 "libfvde_keyring_initialize_failures",
+	 fvde_test_keyring_initialize_failures );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT )
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	FVDE_TEST_RUN(
+	 "libfvde_keyring_free_memory_failure",
+	 fvde_test_keyring_free_memory_failure );
+
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

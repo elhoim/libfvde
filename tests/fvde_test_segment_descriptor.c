@@ -466,6 +466,80 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfvde_segment_descriptor_initialize function with a value that is already set
+ * and with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_segment_descriptor_initialize_failures(
+     void )
+{
+	libcerror_error_t *error                         = NULL;
+	libfvde_segment_descriptor_t *segment_descriptor = NULL;
+	int result                                       = 0;
+
+	segment_descriptor = (libfvde_segment_descriptor_t *) 0x12345678UL;
+
+	result = libfvde_segment_descriptor_initialize(
+	          &segment_descriptor,
+	          &error );
+
+	segment_descriptor = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = libfvde_segment_descriptor_initialize(
+	          &segment_descriptor,
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NULL(
+		 "segment_descriptor",
+		 segment_descriptor );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* The main program
@@ -496,6 +570,10 @@ int main(
 	FVDE_TEST_RUN(
 	 "libfvde_segment_descriptor_compare",
 	 fvde_test_segment_descriptor_compare );
+
+	FVDE_TEST_RUN(
+	 "libfvde_segment_descriptor_initialize_failures",
+	 fvde_test_segment_descriptor_initialize_failures );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

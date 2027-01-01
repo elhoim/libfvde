@@ -3054,6 +3054,522 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfvde_deflate_decompress function with damaged compressed data
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_deflate_decompress_damaged_data(
+     void )
+{
+	uint8_t test_data[ 8 ][ 17 ]    = {
+		/* Too many distance codes
+		 */
+		{ 0x05, 0x1f, 0x02, 0x04, 0x00, 0x00, 0x00, 0x00 },
+		/* Repeat without previous code size
+		 */
+		{ 0x05, 0x00, 0x02, 0x24, 0x00, 0x00, 0x00, 0x00 },
+		/* Repeat exceeds number of code sizes
+		 */
+		{ 0x05, 0x00, 0x80, 0xe4, 0xff, 0x1f, 0x00, 0x00, 0x00, 0x00 },
+		/* Missing end of block code
+		 */
+		{ 0x05, 0x00, 0x80, 0xe4, 0x7f, 0x1b, 0x00, 0x00, 0x00, 0x00 },
+		/* Over-subscribed code sizes
+		 */
+		{ 0x05, 0x00, 0x92, 0x04, 0x00, 0x00, 0x00, 0x00 },
+		/* Invalid literal symbol
+		 */
+		{ 0x4b, 0x1c, 0x03, 0x00, 0x00, 0x00, 0x00 },
+		/* Distance before start of data
+		 */
+		{ 0x4b, 0x04, 0x42, 0x00, 0x00, 0x00, 0x00, 0x00 },
+		/* Too many distance codes in an otherwise valid block
+		 */
+		{ 0x05, 0xde, 0x01, 0x05, 0x00, 0x00, 0x00, 0x00, 0xa0, 0xad, 0xfd, 0x3f, 0x51, 0x00, 0x00, 0x00,
+		  0x80 } };
+	size_t test_data_sizes[ 8 ]     = {
+		8, 8, 10, 10, 8, 7, 8, 17 };
+
+	uint8_t uncompressed_data[ 16384 ];
+
+	libcerror_error_t *error      = NULL;
+	size_t compressed_data_size   = 0;
+	size_t uncompressed_data_size = 0;
+	int result                    = 0;
+	int test_number               = 0;
+
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		uncompressed_data_size = 16384;
+
+		result = libfvde_deflate_decompress(
+		          test_data[ test_number ],
+		          test_data_sizes[ test_number ],
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test compressed data that is cut off at every size
+	 */
+	for( compressed_data_size = 1;
+	     compressed_data_size < ( 2627 - 6 );
+	     compressed_data_size++ )
+	{
+		uncompressed_data_size = 16384;
+
+		result = libfvde_deflate_decompress(
+		          &( fvde_test_deflate_compressed_data[ 2 ] ),
+		          compressed_data_size,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test uncompressed data that is too small at every size
+	 */
+	for( compressed_data_size = 1;
+	     compressed_data_size < 7640;
+	     compressed_data_size += 7 )
+	{
+		uncompressed_data_size = compressed_data_size;
+
+		result = libfvde_deflate_decompress_zlib(
+		          fvde_test_deflate_compressed_data,
+		          2627,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the libfvde_deflate_calculate_adler32 function on sizes around the
+ * points where the sums are reduced
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_deflate_calculate_adler32_large_values(
+     void )
+{
+	uint32_t initial_values[ 2 ] = { 1, 0xfff0fff0UL };
+
+	uint8_t data[ 12000 ];
+
+	libcerror_error_t *error = NULL;
+	void *memset_result      = NULL;
+	size_t data_index        = 0;
+	size_t data_size         = 0;
+	uint32_t checksum        = 0;
+	uint32_t lower_word      = 0;
+	uint32_t upper_word      = 0;
+	int result               = 0;
+	int value_index          = 0;
+
+	memset_result = memory_set(
+	                 data,
+	                 0xff,
+	                 12000 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	for( value_index = 0;
+	     value_index < 2;
+	     value_index++ )
+	{
+		lower_word = initial_values[ value_index ] & 0xffff;
+		upper_word = initial_values[ value_index ] >> 16;
+		data_index = 0;
+
+		/* Compare with a byte by byte calculation of the reference checksum
+		 */
+		for( data_size = 1;
+		     data_size <= 12000;
+		     data_size++ )
+		{
+			lower_word  = ( lower_word + data[ data_index++ ] ) % 65521;
+			upper_word  = ( upper_word + lower_word ) % 65521;
+
+			result = libfvde_deflate_calculate_adler32(
+			          &checksum,
+			          data,
+			          data_size,
+			          initial_values[ value_index ],
+			          &error );
+
+			FVDE_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			FVDE_TEST_ASSERT_EQUAL_UINT32(
+			 "checksum",
+			 checksum,
+			 (uint32_t) ( ( upper_word << 16 ) | lower_word ) );
+		}
+	}
+	/* Test data of which the sum is exactly the modulus of 65521, with a size
+	 * that is handled byte by byte and one that is handled as a block of 5552 bytes
+	 */
+	memset_result = memory_set(
+	                 &( data[ 256 ] ),
+	                 0,
+	                 12000 - 256 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	data[ 256 ] = 240;
+
+	for( value_index = 0;
+	     value_index < 2;
+	     value_index++ )
+	{
+		result = libfvde_deflate_calculate_adler32(
+		          &checksum,
+		          data,
+		          ( value_index == 0 ) ? 257 : 5552,
+		          1,
+		          &error );
+
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		lower_word = checksum & 0xffffUL;
+
+		FVDE_TEST_ASSERT_EQUAL_UINT32(
+		 "lower_word",
+		 lower_word,
+		 (uint32_t) 0 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the libfvde_deflate functions on values at the limits
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_deflate_limits(
+     void )
+{
+	/* A stored block without data
+	 */
+	uint8_t empty_block[ 5 ] = { 0x01, 0x00, 0x00, 0xff, 0xff };
+
+	/* An over-subscribed distance Huffman tree
+	 */
+	uint8_t distances_data[ 14 ]     = {
+		0x05, 0xc2, 0x01, 0x05, 0x00, 0x00, 0x00, 0x00, 0xa0, 0xad, 0xfd, 0x3f, 0x51, 0x25 };
+
+	/* A zlib header with a compression window size of 64 KiB and one with
+	 * a preset dictionary that is cut off
+	 */
+	uint8_t window_size_data[ 6 ] = { 0x88, 0x1c, 0x03, 0x00, 0x00, 0x00 };
+	uint8_t dictionary_data[ 4 ]  = { 0x78, 0x20, 0x00, 0x00 };
+
+	uint8_t uncompressed_data[ 16 ];
+
+	libcerror_error_t *error         = NULL;
+	libfvde_bit_stream_t *bit_stream = NULL;
+	size_t uncompressed_data_size    = 0;
+	uint8_t block_type               = 0;
+	uint8_t last_block_flag          = 0;
+	int result                       = 0;
+
+	uncompressed_data_size = 16;
+
+	result = libfvde_deflate_decompress(
+	          empty_block,
+	          5,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FVDE_TEST_ASSERT_EQUAL_SIZE(
+	 "uncompressed_data_size",
+	 uncompressed_data_size,
+	 (size_t) 0 );
+
+	uncompressed_data_size = 16;
+
+	result = libfvde_deflate_decompress(
+	          distances_data,
+	          14,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = 16;
+
+	result = libfvde_deflate_decompress_zlib(
+	          window_size_data,
+	          6,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = 16;
+
+	result = libfvde_deflate_decompress_zlib(
+	          dictionary_data,
+	          4,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test read block header without return values
+	 */
+	result = libfvde_bit_stream_initialize(
+	          &bit_stream,
+	          empty_block,
+	          5,
+	          0,
+	          LIBFVDE_BIT_STREAM_STORAGE_TYPE_BYTE_BACK_TO_FRONT,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_deflate_read_block_header(
+	          bit_stream,
+	          NULL,
+	          &last_block_flag,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfvde_deflate_read_block_header(
+	          bit_stream,
+	          &block_type,
+	          NULL,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfvde_bit_stream_free(
+	          &bit_stream,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( bit_stream != NULL )
+	{
+		libfvde_bit_stream_free(
+		 &bit_stream,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libfvde_deflate_decompress_zlib function with blocks of each type
+ * that are cut off at every size
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_deflate_decompress_cut_off_blocks(
+     void )
+{
+	/* A dynamic Huffman, fixed Huffman and stored block, each containing "a"
+	 */
+	uint8_t test_data[ 3 ][ 20 ]  = {
+		{ 0x78, 0x9c, 0x05, 0xc0, 0x01, 0x05, 0x00, 0x00, 0x00, 0x00, 0xa0, 0xad, 0xfd, 0x3f, 0x51, 0x02, 0x00, 0x62, 0x00, 0x62 },
+		{ 0x78, 0x9c, 0x4b, 0x04, 0x00, 0x00, 0x62, 0x00, 0x62 },
+		{ 0x78, 0x9c, 0x01, 0x01, 0x00, 0xfe, 0xff, 0x61, 0x00, 0x62, 0x00, 0x62 } };
+	size_t test_data_sizes[ 3 ] = { 20, 9, 12 };
+
+	uint8_t uncompressed_data[ 16 ];
+
+	libcerror_error_t *error      = NULL;
+	size_t compressed_data_size   = 0;
+	size_t uncompressed_data_size = 0;
+	int result                    = 0;
+	int test_number               = 0;
+
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		for( compressed_data_size = 2;
+		     compressed_data_size <= test_data_sizes[ test_number ];
+		     compressed_data_size++ )
+		{
+			uncompressed_data_size = 16;
+
+			result = libfvde_deflate_decompress_zlib(
+			          test_data[ test_number ],
+			          compressed_data_size,
+			          uncompressed_data,
+			          &uncompressed_data_size,
+			          &error );
+
+			/* A cut off checksum is not detected
+			 */
+			if( compressed_data_size < ( test_data_sizes[ test_number ] - 4 ) )
+			{
+				FVDE_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				FVDE_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			else
+			{
+				FVDE_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				FVDE_TEST_ASSERT_EQUAL_SIZE(
+				 "uncompressed_data_size",
+				 uncompressed_data_size,
+				 (size_t) 1 );
+			}
+		}
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* The main program
@@ -3108,6 +3624,22 @@ int main(
 	FVDE_TEST_RUN(
 	 "libfvde_deflate_decompress",
 	 fvde_test_deflate_decompress );
+
+	FVDE_TEST_RUN(
+	 "libfvde_deflate_decompress_cut_off_blocks",
+	 fvde_test_deflate_decompress_cut_off_blocks );
+
+	FVDE_TEST_RUN(
+	 "libfvde_deflate_limits",
+	 fvde_test_deflate_limits );
+
+	FVDE_TEST_RUN(
+	 "libfvde_deflate_decompress_damaged_data",
+	 fvde_test_deflate_decompress_damaged_data );
+
+	FVDE_TEST_RUN(
+	 "libfvde_deflate_calculate_adler32_large_values",
+	 fvde_test_deflate_calculate_adler32_large_values );
 
 	FVDE_TEST_RUN(
 	 "libfvde_deflate_decompress_zlib",

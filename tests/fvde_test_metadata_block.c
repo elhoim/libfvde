@@ -800,6 +800,80 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfvde_metadata_block_initialize function with a value that is already set
+ * and with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_metadata_block_initialize_failures(
+     void )
+{
+	libcerror_error_t *error                 = NULL;
+	libfvde_metadata_block_t *metadata_block = NULL;
+	int result                               = 0;
+
+	metadata_block = (libfvde_metadata_block_t *) 0x12345678UL;
+
+	result = libfvde_metadata_block_initialize(
+	          &metadata_block,
+	          &error );
+
+	metadata_block = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = libfvde_metadata_block_initialize(
+	          &metadata_block,
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NULL(
+		 "metadata_block",
+		 metadata_block );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* The main program
@@ -834,6 +908,10 @@ int main(
 	FVDE_TEST_RUN(
 	 "libfvde_metadata_block_read_data",
 	 fvde_test_metadata_block_read_data );
+
+	FVDE_TEST_RUN(
+	 "libfvde_metadata_block_initialize_failures",
+	 fvde_test_metadata_block_initialize_failures );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

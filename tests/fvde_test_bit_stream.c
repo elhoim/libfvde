@@ -656,6 +656,264 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfvde_bit_stream_initialize function with a value that is already set
+ * and with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_bit_stream_initialize_failures(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	libfvde_bit_stream_t *bit_stream = NULL;
+	int result                       = 0;
+
+	bit_stream = (libfvde_bit_stream_t *) 0x12345678UL;
+
+	result = libfvde_bit_stream_initialize(
+	          &bit_stream,
+	          fvde_test_bit_stream_data,
+	          16,
+	          0,
+	          LIBFVDE_BIT_STREAM_STORAGE_TYPE_BYTE_BACK_TO_FRONT,
+	          &error );
+
+	bit_stream = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = libfvde_bit_stream_initialize(
+	          &bit_stream,
+	          fvde_test_bit_stream_data,
+	          16,
+	          0,
+	          LIBFVDE_BIT_STREAM_STORAGE_TYPE_BYTE_BACK_TO_FRONT,
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NULL(
+		 "bit_stream",
+		 bit_stream );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the libfvde_bit_stream_get_value function with the byte stream
+ * read from front to back
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_bit_stream_get_value_front_to_back(
+     void )
+{
+	uint8_t data[ 6 ] = { 0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc };
+
+	libcerror_error_t *error         = NULL;
+	libfvde_bit_stream_t *bit_stream = NULL;
+	uint32_t value_32bit             = 0;
+	int result                       = 0;
+
+	/* Initialize test
+	 */
+	result = libfvde_bit_stream_initialize(
+	          &bit_stream,
+	          data,
+	          6,
+	          0,
+	          LIBFVDE_BIT_STREAM_STORAGE_TYPE_BYTE_FRONT_TO_BACK,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_bit_stream_get_value(
+	          bit_stream,
+	          4,
+	          &value_32bit,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FVDE_TEST_ASSERT_EQUAL_UINT32(
+	 "value_32bit",
+	 value_32bit,
+	 (uint32_t) 0x00000001UL );
+
+	result = libfvde_bit_stream_get_value(
+	          bit_stream,
+	          12,
+	          &value_32bit,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FVDE_TEST_ASSERT_EQUAL_UINT32(
+	 "value_32bit",
+	 value_32bit,
+	 (uint32_t) 0x00000234UL );
+
+	result = libfvde_bit_stream_get_value(
+	          bit_stream,
+	          32,
+	          &value_32bit,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FVDE_TEST_ASSERT_EQUAL_UINT32(
+	 "value_32bit",
+	 value_32bit,
+	 (uint32_t) 0x56789abcUL );
+
+	/* Test reading beyond the end of the byte stream
+	 */
+	result = libfvde_bit_stream_get_value(
+	          bit_stream,
+	          1,
+	          &value_32bit,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test reading a value of 32 bits that does not fit in the bit buffer at once
+	 */
+	result = libfvde_bit_stream_free(
+	          &bit_stream,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_bit_stream_initialize(
+	          &bit_stream,
+	          data,
+	          6,
+	          0,
+	          LIBFVDE_BIT_STREAM_STORAGE_TYPE_BYTE_FRONT_TO_BACK,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_bit_stream_get_value(
+	          bit_stream,
+	          4,
+	          &value_32bit,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_bit_stream_get_value(
+	          bit_stream,
+	          32,
+	          &value_32bit,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FVDE_TEST_ASSERT_EQUAL_UINT32(
+	 "value_32bit",
+	 value_32bit,
+	 (uint32_t) 0x23456789UL );
+
+	/* Clean up
+	 */
+	result = libfvde_bit_stream_free(
+	          &bit_stream,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( bit_stream != NULL )
+	{
+		libfvde_bit_stream_free(
+		 &bit_stream,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* The main program
@@ -694,6 +952,14 @@ int main(
 	FVDE_TEST_RUN(
 	 "libfvde_bit_stream_get_value",
 	 fvde_test_bit_stream_get_value );
+
+	FVDE_TEST_RUN(
+	 "libfvde_bit_stream_initialize_failures",
+	 fvde_test_bit_stream_initialize_failures );
+
+	FVDE_TEST_RUN(
+	 "libfvde_bit_stream_get_value_front_to_back",
+	 fvde_test_bit_stream_get_value_front_to_back );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

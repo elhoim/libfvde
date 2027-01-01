@@ -885,6 +885,84 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfvde_volume_data_handle_initialize function with a value that is already set
+ * and with a failing memory_set
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_volume_data_handle_initialize_failures(
+     void )
+{
+	libcerror_error_t *error                         = NULL;
+	libfvde_volume_data_handle_t *volume_data_handle = NULL;
+	int result                                       = 0;
+
+	volume_data_handle = (libfvde_volume_data_handle_t *) 0x12345678UL;
+
+	result = libfvde_volume_data_handle_initialize(
+	          &volume_data_handle,
+	          (libfvde_io_handle_t *) 0x12345678UL,
+	          0,
+	          &error );
+
+	volume_data_handle = NULL;
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FVDE_TEST_MEMORY )
+
+	fvde_test_memset_attempts_before_fail = 0;
+
+	result = libfvde_volume_data_handle_initialize(
+	          &volume_data_handle,
+	          (libfvde_io_handle_t *) 0x12345678UL,
+	          0,
+	          &error );
+
+	if( fvde_test_memset_attempts_before_fail != -1 )
+	{
+		fvde_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		FVDE_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FVDE_TEST_ASSERT_IS_NULL(
+		 "volume_data_handle",
+		 volume_data_handle );
+
+		FVDE_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FVDE_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* The main program
@@ -915,6 +993,10 @@ int main(
 	FVDE_TEST_RUN(
 	 "libfvde_volume_data_handle_read_sector",
 	 fvde_test_volume_data_handle_read_sector );
+
+	FVDE_TEST_RUN(
+	 "libfvde_volume_data_handle_initialize_failures",
+	 fvde_test_volume_data_handle_initialize_failures );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 

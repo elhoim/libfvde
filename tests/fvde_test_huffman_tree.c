@@ -935,6 +935,192 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfvde_huffman_tree functions with values at the limits
+ * Returns 1 if successful or 0 if not
+ */
+int fvde_test_huffman_tree_limits(
+     void )
+{
+	uint8_t code_sizes[ 4 ] = { 0, 0, 0, 0 };
+
+	libcerror_error_t *error             = NULL;
+	libfvde_huffman_tree_t *huffman_tree = NULL;
+	int result                           = 0;
+
+	/* Test a number of symbols and a maximum code size that are out of bounds
+	 */
+	result = libfvde_huffman_tree_initialize(
+	          &huffman_tree,
+	          -1,
+	          15,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfvde_huffman_tree_initialize(
+	          &huffman_tree,
+	          1025,
+	          15,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfvde_huffman_tree_initialize(
+	          &huffman_tree,
+	          4,
+	          33,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test building a tree with a maximum code size of 0
+	 */
+	result = libfvde_huffman_tree_initialize(
+	          &huffman_tree,
+	          4,
+	          0,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfvde_huffman_tree_build(
+	          huffman_tree,
+	          code_sizes,
+	          4,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfvde_huffman_tree_free(
+	          &huffman_tree,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test a code size that exceeds the maximum code size
+	 */
+	result = libfvde_huffman_tree_initialize(
+	          &huffman_tree,
+	          4,
+	          2,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	code_sizes[ 1 ] = 3;
+
+	result = libfvde_huffman_tree_build(
+	          huffman_tree,
+	          code_sizes,
+	          4,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FVDE_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test code sizes that result in a tree without codes
+	 */
+	code_sizes[ 1 ] = 0;
+
+	result = libfvde_huffman_tree_build(
+	          huffman_tree,
+	          code_sizes,
+	          4,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FVDE_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfvde_huffman_tree_free(
+	          &huffman_tree,
+	          &error );
+
+	FVDE_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( huffman_tree != NULL )
+	{
+		libfvde_huffman_tree_free(
+		 &huffman_tree,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
 /* The main program
@@ -969,6 +1155,10 @@ int main(
 	FVDE_TEST_RUN(
 	 "libfvde_huffman_tree_get_symbol_from_bit_stream",
 	 fvde_test_huffman_tree_get_symbol_from_bit_stream );
+
+	FVDE_TEST_RUN(
+	 "libfvde_huffman_tree_limits",
+	 fvde_test_huffman_tree_limits );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFVDE_DLL_IMPORT ) */
 
